@@ -1,6 +1,7 @@
 
 package service.impl;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import domain.Account;
 import domain.Customer;
 import domain.Transaction;
@@ -21,9 +22,9 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
-
+import java.util.Optional;
 public class BankServiceImpl implements BankService {
-
+    private static final Logger logger=LoggerFactory.getLogger(BankServiceImpl.class);
     private final AccountRepository accountRepository = new AccountRepository();
     private final TransactionRepository transactionRepository = new TransactionRepository();
     private final CustomerRepository customerRepository = new CustomerRepository();
@@ -72,9 +73,9 @@ public class BankServiceImpl implements BankService {
         String accountNumber = getAccountNumber();
 
         Account account = new Account(accountNumber, customerId, 0.0, accountType.toUpperCase());
-
         accountRepository.save(account);
 
+        logger.info("New bank account is created successfully.\nAccount: {}, Customer: {}", accountNumber, name);
         return accountNumber;
     }
 
@@ -87,9 +88,8 @@ public class BankServiceImpl implements BankService {
 
     @Override
     public void deposit(String accountNumber, Double amount, String note,String idempotencyKey) {
-
         BigDecimal value = validateAmount(amount);
-
+        logger.info("Deposit operation started.\nAccount:{} , Amount:{}",accountNumber,value);
         executeTransaction(connection -> {
 
             Transaction existing = checkIdempotency(connection, idempotencyKey, null, accountNumber, value, note, Type.DEPOSIT);
@@ -106,13 +106,13 @@ public class BankServiceImpl implements BankService {
             Transaction transaction = createTransaction(null, accountNumber, value, note, Type.DEPOSIT, idempotencyKey);
             transactionRepository.add(connection, transaction);
         });
+        logger.info("Amount deposited successfully.\nAccount:{} , Amount:{}",accountNumber,value);
     }
 
     @Override
     public void withdraw(String accountNumber, Double amount, String note,String idempotencyKey) {
-
         BigDecimal value = validateAmount(amount);
-
+        logger.info("Withdrawal operation started.\nAccount:{} , Amount:{}",accountNumber,value);
         executeTransaction(connection -> {
             Transaction existing = checkIdempotency(connection, idempotencyKey, accountNumber, null, value, note, Type.WITHDRAW);
             if (existing != null) {
@@ -134,17 +134,17 @@ public class BankServiceImpl implements BankService {
             Transaction transaction = createTransaction(accountNumber, null, value, note, Type.WITHDRAW,idempotencyKey);
             transactionRepository.add(connection, transaction);
         });
+        logger.info("Amount withdrawn successfully.\nAccount:{} , Amount:{}",accountNumber,value);
     }
 
     @Override
     public void transfer(String fromAccount, String toAccount, Double amount, String note,String idempotencyKey) {
-
         if (fromAccount == null || toAccount == null || fromAccount.equals(toAccount)) {
-            throw new ValidationException("Source and destination accounts must be different");
+            throw new ValidationException("Source and destination accounts should not be same.");
         }
 
         BigDecimal value = validateAmount(amount);
-
+        logger.info("Transfer operation started.\nFrom Account:{} , To Account:{} , Amount:{}",fromAccount,toAccount,value);
         executeTransaction(connection -> {
             Transaction existing = checkIdempotency(connection, idempotencyKey, fromAccount, toAccount, value, note, Type.TRANSFER);
             if (existing != null) {
@@ -176,11 +176,11 @@ public class BankServiceImpl implements BankService {
             Transaction transaction = createTransaction(fromAccount, toAccount, value, note, Type.TRANSFER, idempotencyKey);
             transactionRepository.add(connection, transaction);
         });
+        logger.info("Amount transferred successfully.\nFrom Account:{} , To Account:{} , Amount:{}",fromAccount,toAccount,value);
     }
 
     @Override
     public List<Transaction> getStatement(String account) {
-
         return transactionRepository.findByAccount(account).stream()
                 .sorted(Comparator.comparing(Transaction::getTimestamp)).collect(Collectors.toList());
     }
@@ -190,15 +190,18 @@ public class BankServiceImpl implements BankService {
 
         String search = query == null ? "" : query.toLowerCase();
 
-        return customerRepository.findAll()
-                .stream().filter(customer -> customer.getName().toLowerCase().contains(search))
+        return customerRepository.findAll().stream().filter(customer -> customer.getName().toLowerCase().contains(search))
                 .flatMap(customer -> accountRepository.findByCustomerId(customer.getId()).stream())
                 .sorted(Comparator.comparing(Account::getAccountNo)).collect(Collectors.toList());
     }
 
     private Account getLockedAccount(Connection connection, String accountNumber) throws SQLException {
-        return accountRepository.findByNumberForUpdate(connection, accountNumber)
-                .orElseThrow(() -> new AccountNotFoundException("Account not found: " + accountNumber));
+        Optional<Account>account=accountRepository.findByNumberForUpdate(connection,accountNumber);
+        if(account.isEmpty()){
+            logger.warn("Failed to find account: {}",accountNumber);
+            throw new AccountNotFoundException("Account not found: "+accountNumber);
+        }
+        return account.get();
     }
 
     private void validateActiveAccount(Account account) {
@@ -218,13 +221,17 @@ public class BankServiceImpl implements BankService {
         if (existing == null) {
             return null;
         }
-        boolean sameRequest = existing.getType() == type && Objects.equals(existing.getSourceAccountNumber(), sourceAccount
-        ) && Objects.equals(existing.getDestinationAccountNumber(), destinationAccount) && existing.getAmount().compareTo(amount) == 0 && Objects.equals(existing.getNote(), note);
+        logger.info("Duplicate transaction request found.\nExisting transaction ID: {}",existing.getId());
+        boolean sameRequest = existing.getType() == type &&
+                        Objects.equals(existing.getSourceAccountNumber(), sourceAccount) &&
+                        Objects.equals(existing.getDestinationAccountNumber(), destinationAccount) &&
+                        existing.getAmount().compareTo(amount) == 0 &&
+                        Objects.equals(existing.getNote(), note);
 
         if (!sameRequest) {
             throw new ValidationException("Idempotency key has already been used for a different request");
         }
-
+        logger.info("Duplicate transaction request detected.Existing transaction ID: {}",existing.getId());
         return existing;
     }
 
@@ -246,20 +253,23 @@ public class BankServiceImpl implements BankService {
                 connection.commit();
 
             } catch (Exception e) {
-
+                logger.error("Transaction failed. Rolling back changes.", e);
                 try {
                     connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
+                }  catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+                logger.error("Database rollback failed.", rollbackError);
                 }
+
+
 
                 throw new RuntimeException(
                         "Banking transaction failed: " + e.getMessage(), e);
             }
 
         } catch (SQLException e) {
-            throw new RuntimeException(
-                    "Database transaction failed", e);
+            logger.error("Database transaction failed.", e);
+            throw new RuntimeException("Database transaction failed", e);
         }
     }
 
