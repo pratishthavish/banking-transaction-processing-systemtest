@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Accounts | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+
+    <p class="sidebar-label">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html" class="active">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+
+    <header class="admin-topbar">
+        <div>
+            <h1>Account Management</h1>
+            <p>Monitor and manage all registered bank accounts.</p>
+        </div>
+
+        <div class="admin-profile">
+            <div class="profile-avatar">A</div>
+            <div>
+                <strong>Administrator</strong>
+                <small>System Admin</small>
+            </div>
+        </div>
+    </header>
+
+    <section class="dashboard-content">
+
+        <div class="section-heading">
+            <div>
+                <h2>All Bank Accounts</h2>
+                <p>View account details, balances and statuses.</p>
+            </div>
+            <span class="sample-label">SAMPLE DATA</span>
+        </div>
+
+        <div class="customer-summary">
+            <div class="stat-card">
+                <p>Total Accounts</p>
+                <h2>1,486</h2>
+            </div>
+            <div class="stat-card">
+                <p>Active Accounts</p>
+                <h2>1,420</h2>
+            </div>
+            <div class="stat-card">
+                <p>Inactive Accounts</p>
+                <h2>66</h2>
+            </div>
+        </div>
+
+        <section class="dashboard-panel">
+
+            <div class="customer-toolbar">
+                <input
+                        type="search"
+                        id="accountSearch"
+                        placeholder="Search account or customer..."
+                >
+
+                <select id="accountType">
+                    <option value="">All Account Types</option>
+                    <option value="Savings">Savings</option>
+                    <option value="Current">Current</option>
+                </select>
+
+                <select id="accountStatus">
+                    <option value="">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Account Number</th>
+                        <th>Customer Name</th>
+                        <th>Account Type</th>
+                        <th>Balance</th>
+                        <th>Opening Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr>
+                        <td>ACC10001</td>
+                        <td>Rahul Sharma</td>
+                        <td>Savings</td>
+                        <td>₹45,000.00</td>
+                        <td>12 Jan 2025</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>ACC10002</td>
+                        <td>Priya Verma</td>
+                        <td>Savings</td>
+                        <td>₹82,500.00</td>
+                        <td>05 Mar 2025</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>ACC10003</td>
+                        <td>Amit Kumar</td>
+                        <td>Current</td>
+                        <td>₹12,000.00</td>
+                        <td>18 Jun 2025</td>
+                        <td><span class="status failed">Inactive</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>ACC10004</td>
+                        <td>Neha Singh</td>
+                        <td>Savings</td>
+                        <td>₹1,25,000.00</td>
+                        <td>22 Aug 2025</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </section>
+
+</main>
+
+<script src="../js/admin.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>
