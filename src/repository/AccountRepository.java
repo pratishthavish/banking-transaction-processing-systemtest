@@ -12,7 +12,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
+import dto.AccountSummary;
 public class AccountRepository {
 
     public void save(Account account) {
@@ -184,4 +184,33 @@ public class AccountRepository {
                 resultSet.getString("status")
         );
     }
+
+
+    public List<AccountSummary> findAllAccountSummaries() {
+        List<AccountSummary> summaries = new ArrayList<>();
+        String sql = """
+            SELECT c.name, c.email, a.account_no, a.account_type, a.balance, a.status
+            FROM account a
+            JOIN customer c ON a.customer_id = c.customer_id
+            ORDER BY c.name
+            """;
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                summaries.add(new AccountSummary(
+                        resultSet.getString("name"),
+                        resultSet.getString("email"),
+                        resultSet.getString("account_no"),
+                        resultSet.getString("account_type"),
+                        resultSet.getBigDecimal("balance").doubleValue(),
+                        resultSet.getString("status")
+                ));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error retrieving account summaries", e);
+        }
+        return summaries;
+    }
+
 }

@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Customers | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+
+    <p class="sidebar-label">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html" class="active">♙ Customers</a>
+        <a href="accounts.html">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+
+    <header class="admin-topbar">
+        <div>
+            <h1>Customer Management</h1>
+            <p>View and manage registered bank customers.</p>
+        </div>
+
+        <div class="admin-profile">
+            <div class="profile-avatar">A</div>
+            <div>
+                <strong>Administrator</strong>
+                <small>System Admin</small>
+            </div>
+        </div>
+    </header>
+
+    <section class="dashboard-content">
+
+        <div class="section-heading">
+            <div>
+                <h2>All Customers</h2>
+                <p>Manage customer information and account access.</p>
+            </div>
+            <span class="sample-label">SAMPLE DATA</span>
+        </div>
+
+        <div class="customer-summary">
+            <div class="stat-card">
+                <p>Total Customers</p>
+                <h2>1,250</h2>
+            </div>
+            <div class="stat-card">
+                <p>Active Customers</p>
+                <h2>1,180</h2>
+            </div>
+            <div class="stat-card">
+                <p>Inactive Customers</p>
+                <h2>70</h2>
+            </div>
+        </div>
+
+        <section class="dashboard-panel">
+
+            <div class="customer-toolbar">
+                <input
+                        type="search"
+                        id="customerSearch"
+                        placeholder="Search by name, email or customer ID..."
+                >
+
+                <select id="customerStatus">
+                    <option value="">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table" id="customersTable">
+                    <thead>
+                    <tr>
+                        <th>Customer ID</th>
+                        <th>Customer Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Accounts</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr>
+                        <td>CUST1001</td>
+                        <td>Rahul Sharma</td>
+                        <td>rahul@example.com</td>
+                        <td>9876543210</td>
+                        <td>2</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>CUST1002</td>
+                        <td>Priya Verma</td>
+                        <td>priya@example.com</td>
+                        <td>9876543211</td>
+                        <td>1</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>CUST1003</td>
+                        <td>Amit Kumar</td>
+                        <td>amit@example.com</td>
+                        <td>9876543212</td>
+                        <td>1</td>
+                        <td><span class="status failed">Inactive</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+
+                    <tr>
+                        <td>CUST1004</td>
+                        <td>Neha Singh</td>
+                        <td>neha@example.com</td>
+                        <td>9876543213</td>
+                        <td>3</td>
+                        <td><span class="status success">Active</span></td>
+                        <td><button class="table-action">View</button></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </section>
+
+</main>
+
+<script src="../js/admin.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Details | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+    <p class="sidebar-label">MAIN MENU</p>
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html" class="active">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+    <header class="admin-topbar">
+        <div>
+            <h1>Account Details</h1>
+            <p>View account information and transaction history.</p>
+        </div>
+        <a href="accounts.html" class="table-action">Back to Accounts</a>
+    </header>
+
+    <section class="dashboard-content">
+        <section class="dashboard-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Account Information</h2>
+                    <p>Account and customer details</p>
+                </div>
+            </div>
+
+            <div id="accountDetails">
+                <p>Loading account details...</p>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Transaction History</h2>
+                    <p>Deposits, withdrawals and transfers</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+                    <tbody id="transactionHistory">
+                    <tr>
+                        <td colspan="6">Loading transactions...</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </section>
+</main>
+
+<script src="../js/account-details.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>

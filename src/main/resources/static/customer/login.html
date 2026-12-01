@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Login | NG BANK</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body class="login-page">
+
+<header class="login-header">
+    <div class="brand">
+        <div class="brand-icon">N</div>
+        <span>NG BANK</span>
+    </div>
+
+    <a href="../index.html" class="back-link">← Back to Home</a>
+</header>
+
+<main class="login-container">
+
+    <section class="login-card auth-card">
+
+        <div class="login-icon customer-icon">♙</div>
+
+        <p class="eyebrow">PERSONAL BANKING PORTAL</p>
+
+        <h2>Welcome to NG BANK</h2>
+
+        <p class="auth-description">
+            Securely access your bank account and manage your finances.
+        </p>
+
+        <!-- STEP 1: ACCOUNT NUMBER -->
+
+        <form id="accountNumberForm">
+
+            <div class="form-group">
+                <label for="accountNumber">Account Number</label>
+
+                <input
+                        type="text"
+                        id="accountNumber"
+                        name="accountNumber"
+                        placeholder="Enter your account number"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        required
+                >
+            </div>
+
+            <button type="submit"
+                    class="login-button customer-button">
+                Continue
+            </button>
+
+        </form>
+
+        <!-- STEP 2: ACCOUNT PIN -->
+
+        <form id="customerPinForm" hidden>
+
+            <p class="auth-description">
+                Enter your 4-digit account PIN to continue.
+            </p>
+
+            <div class="form-group">
+                <label for="accountPin">Account PIN</label>
+
+                <input
+                        type="password"
+                        id="accountPin"
+                        name="accountPin"
+                        placeholder="Enter your 4-digit PIN"
+                        inputmode="numeric"
+                        pattern="[0-9]{4}"
+                        maxlength="4"
+                        autocomplete="off"
+                        required
+                >
+            </div>
+
+            <button type="submit"
+                    class="login-button customer-button">
+                Verify PIN & Login
+            </button>
+
+            <button type="button"
+                    id="backToAccount"
+                    class="login-button create-account-button">
+                ← Change Account Number
+            </button>
+
+        </form>
+
+        <p id="loginMessage" class="login-message"></p>
+
+        <p class="auth-note">
+            Your banking information is private and secure.
+        </p>
+
+    </section>
+
+</main>
+
+<footer class="login-footer">
+    <p>© 2026 NG BANK. All rights reserved.</p>
+    <p>Secure Banking • Reliable Transactions • Trusted Service</p>
+</footer>
+
+<script src="../js/common.js"></script>
+
+<script>
+    const accountForm = document.getElementById("accountNumberForm");
+    const pinForm = document.getElementById("customerPinForm");
+    const accountInput = document.getElementById("accountNumber");
+    const pinInput = document.getElementById("accountPin");
+    const loginMessage = document.getElementById("loginMessage");
+
+    accountForm.addEventListener("submit", function(event) {
+        event.preventDefault();
+
+        const accountNumber = accountInput.value.trim();
+
+        if (!accountNumber) {
+            loginMessage.textContent = "Please enter your account number.";
+            return;
+        }
+
+        // Temporary UI transition.
+        // Backend account verification will be integrated separately.
+        accountForm.hidden = true;
+        pinForm.hidden = false;
+
+        loginMessage.textContent = "";
+        pinInput.focus();
+    });
+
+    document.getElementById("backToAccount")
+        .addEventListener("click", function() {
+
+            pinForm.hidden = true;
+            accountForm.hidden = false;
+
+            pinInput.value = "";
+            loginMessage.textContent = "";
+            accountInput.focus();
+        });
+
+    pinForm.addEventListener("submit", function(event) {
+        event.preventDefault();
+
+        const pin = pinInput.value;
+
+        if (!/^[0-9]{4}$/.test(pin)) {
+            loginMessage.textContent =
+                "Please enter a valid 4-digit PIN.";
+            return;
+        }
+
+        loginMessage.textContent =
+            "Login verification will be available after backend integration.";
+    });
+</script>
+
+</body>
+</html>

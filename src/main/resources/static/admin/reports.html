@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports & Analytics | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+
+    <p class="sidebar-label">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html" class="active">▤ Reports & Analytics</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+
+    <header class="admin-topbar">
+        <div>
+            <h1>Reports & Analytics</h1>
+            <p>Analyze banking activity and transaction performance.</p>
+        </div>
+
+        <div class="admin-profile">
+            <div class="profile-avatar">A</div>
+            <div>
+                <strong>Administrator</strong>
+                <small>System Admin</small>
+            </div>
+        </div>
+    </header>
+
+    <section class="dashboard-content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Banking Reports</h2>
+                <p>Access detailed reports and transaction insights.</p>
+            </div>
+            <span class="live-label">LIVE DATA</span>
+        </div>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>1. Top 10 Accounts by Transaction Volume</h2>
+                    <p>Accounts ranked by number of transactions.</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Account Number</th>
+                        <th>Customer</th>
+                        <th>Transaction Count</th>
+                        <th>Total Amount</th>
+                    </tr>
+                    </thead>
+                    <tbody id="topAccountsBody">
+                    <tr><td colspan="5">Loading report...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>2. Failed and Rejected Transactions</h2>
+                    <p>View transaction counts by actual status.</p>
+                </div>
+            </div>
+
+            <div class="report-reason-grid" id="failedReasons">
+                <div class="reason-card">
+                    <span>Loading report...</span>
+                    <h2>—</h2>
+                    <small>Transactions</small>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>3. Daily Transaction Amount by Type</h2>
+                    <p>Compare daily deposits, withdrawals and transfers.</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Deposits</th>
+                        <th>Withdrawals</th>
+                        <th>Transfers</th>
+                        <th>Total Amount</th>
+                    </tr>
+                    </thead>
+                    <tbody id="dailyTransactionsBody">
+                    <tr><td colspan="5">Loading report...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>4. Accounts with More Than N Transactions</h2>
+                    <p>Find accounts with high transaction activity.</p>
+                </div>
+            </div>
+
+            <div class="report-filter">
+                <label for="minimumTransactions">Minimum Transaction Count (N)</label>
+                <input type="number" id="minimumTransactions" min="1" value="1" placeholder="Enter minimum count">
+                <button type="button" class="report-button" id="filterAccounts">Apply Filter</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Account Number</th>
+                        <th>Customer Name</th>
+                        <th>Transaction Count</th>
+                    </tr>
+                    </thead>
+                    <tbody id="accountsThresholdBody">
+                    <tr><td colspan="3">Loading report...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>5. Complete Transaction History by Customer</h2>
+                    <p>Review transactions belonging to a selected customer.</p>
+                </div>
+            </div>
+
+            <div class="report-filter">
+                <label for="customerSelect">Select Customer</label>
+                <select id="customerSelect">
+                    <option value="">Loading customers...</option>
+                </select>
+
+                <button type="button" class="report-button" id="viewHistory">
+                    View History
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Account Number</th>
+                        <th>Transaction Type</th>
+                        <th>Amount</th>
+                        <th>Date & Time</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody id="customerHistoryBody">
+                    <tr><td colspan="6">Select a customer to view history.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </section>
+
+</main>
+
+<script src="../js/reports.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>

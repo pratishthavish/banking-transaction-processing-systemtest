@@ -1,0 +1,112 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Accounts | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/customer.css">
+</head>
+<body>
+
+<div class="customer-layout">
+
+    <aside class="customer-sidebar">
+        <h2>NG Bank</h2>
+        <p class="sidebar-label">CUSTOMER PORTAL</p>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="accounts.html" class="active">My Accounts</a>
+            <a href="deposit.html">Deposit Money</a>
+            <a href="withdraw.html">Withdraw Money</a>
+            <a href="transfer.html">Transfer Money</a>
+            <a href="statement.html">Account Statement</a>
+            <a href="profile.html">My Profile</a>
+
+        </nav>
+
+        <a href="../index.html" class="logout-link">Logout</a>
+    </aside>
+
+    <main class="customer-main">
+
+        <header class="customer-header">
+            <div>
+                <h1>My Accounts</h1>
+                <p>View and manage your bank accounts.</p>
+            </div>
+            <div class="customer-avatar">RS</div>
+        </header>
+
+        <div class="sample-notice">
+            SAMPLE DATA — Not connected to the live database
+        </div>
+
+        <section class="customer-summary">
+            <div class="customer-card">
+                <p>Total Accounts</p>
+                <h2>2</h2>
+                <span>Your active bank accounts</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Total Balance</p>
+                <h2>₹45,250.00</h2>
+                <span>Combined account balance</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Active Accounts</p>
+                <h2>2</h2>
+                <span>Accounts currently active</span>
+            </div>
+        </section>
+
+        <section class="recent-transactions">
+            <div class="section-heading">
+                <h2>Account Details</h2>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Account Number</th>
+                        <th>Account Type</th>
+                        <th>Account Holder</th>
+                        <th>Available Balance</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr>
+                        <td>•••• •••• 1001</td>
+                        <td>Savings</td>
+                        <td>Rahul Sharma</td>
+                        <td>₹35,250.00</td>
+                        <td><span class="status-success">Active</span></td>
+                        <td><a href="statement.html">View Statement</a></td>
+                    </tr>
+
+                    <tr>
+                        <td>•••• •••• 1002</td>
+                        <td>Current</td>
+                        <td>Rahul Sharma</td>
+                        <td>₹10,000.00</td>
+                        <td><span class="status-success">Active</span></td>
+                        <td><a href="statement.html">View Statement</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+<script src="../js/common.js"></script>
+</body>
+</html>

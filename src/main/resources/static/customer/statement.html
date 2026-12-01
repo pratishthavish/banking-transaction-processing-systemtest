@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Statement | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/customer.css">
+</head>
+<body>
+
+<div class="customer-layout">
+
+    <aside class="customer-sidebar">
+        <h2>NG Bank</h2>
+        <p class="sidebar-label">CUSTOMER PORTAL</p>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="accounts.html">My Accounts</a>
+            <a href="deposit.html">Deposit Money</a>
+            <a href="withdraw.html">Withdraw Money</a>
+            <a href="transfer.html">Transfer Money</a>
+            <a href="statement.html" class="active">Account Statement</a>
+            <a href="profile.html">My Profile</a>
+
+        </nav>
+
+        <a href="../index.html" class="logout-link">Logout</a>
+    </aside>
+
+    <main class="customer-main">
+
+        <header class="customer-header">
+            <div>
+                <h1>Account Statement</h1>
+                <p>View your account transactions and payment history.</p>
+            </div>
+            <div class="customer-avatar">RS</div>
+        </header>
+
+        <div class="sample-notice">
+            SAMPLE DATA — Transaction records are not connected to the live database.
+        </div>
+
+        <section class="customer-summary">
+            <div class="customer-card">
+                <p>Total Credits</p>
+                <h2 class="credit">₹30,000.00</h2>
+                <span>Money received</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Total Debits</p>
+                <h2 class="debit">₹8,700.00</h2>
+                <span>Money spent or transferred</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Closing Balance</p>
+                <h2>₹45,250.00</h2>
+                <span>Current available balance</span>
+            </div>
+        </section>
+
+        <section class="customer-card statement-filters">
+            <h2>Filter Transactions</h2>
+
+            <div class="statement-filter-grid">
+                <div class="banking-form-group">
+                    <label for="account">Select Account</label>
+                    <select id="account">
+                        <option value="">All My Accounts</option>
+                        <option value="1001">Savings - ****1001</option>
+                        <option value="1002">Current - ****1002</option>
+                    </select>
+                </div>
+
+                <div class="banking-form-group">
+                    <label for="type">Transaction Type</label>
+                    <select id="type">
+                        <option value="">All Transactions</option>
+                        <option value="deposit">Deposit</option>
+                        <option value="withdrawal">Withdrawal</option>
+                        <option value="transfer">Transfer</option>
+                    </select>
+                </div>
+
+                <div class="banking-form-group">
+                    <label for="fromDate">From Date</label>
+                    <input type="date" id="fromDate">
+                </div>
+
+                <div class="banking-form-group">
+                    <label for="toDate">To Date</label>
+                    <input type="date" id="toDate">
+                </div>
+            </div>
+
+            <div class="statement-actions">
+                <button type="button" class="banking-submit-btn">Apply Filters</button>
+                <button type="button" class="statement-reset-btn">Reset</button>
+                <button type="button" class="statement-download-btn">Download Statement</button>
+            </div>
+        </section>
+
+        <section class="recent-transactions">
+            <div class="section-heading">
+                <h2>Transaction History</h2>
+                <span>Account Holder: Rahul Sharma</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Date & Time</th>
+                        <th>Account</th>
+                        <th>Description</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr>
+                        <td>TXN1001</td>
+                        <td>28 Nov 2026, 10:30 AM</td>
+                        <td>****1001</td>
+                        <td>Salary Credit</td>
+                        <td>Deposit</td>
+                        <td class="credit">+ ₹25,000</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1002</td>
+                        <td>27 Nov 2026, 02:15 PM</td>
+                        <td>****1001</td>
+                        <td>Online Shopping</td>
+                        <td>Withdrawal</td>
+                        <td class="debit">− ₹2,500</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1003</td>
+                        <td>26 Nov 2026, 11:45 AM</td>
+                        <td>****1001</td>
+                        <td>Transfer to Account</td>
+                        <td>Transfer</td>
+                        <td class="debit">− ₹5,000</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1004</td>
+                        <td>25 Nov 2026, 04:20 PM</td>
+                        <td>****1002</td>
+                        <td>Electricity Bill</td>
+                        <td>Withdrawal</td>
+                        <td class="debit">− ₹1,200</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1005</td>
+                        <td>24 Nov 2026, 09:00 AM</td>
+                        <td>****1002</td>
+                        <td>Cash Deposit</td>
+                        <td>Deposit</td>
+                        <td class="credit">+ ₹5,000</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+<script src="../js/common.js"></script>
+</body>
+</html>

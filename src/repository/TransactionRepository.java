@@ -1,4 +1,3 @@
-
 package repository;
 
 import domain.Transaction;
@@ -133,7 +132,7 @@ public class TransactionRepository {
                 FROM bank_transaction
                 WHERE source_account_no = ?
                    OR destination_account_no = ?
-                ORDER BY created_at
+                ORDER BY created_at DESC
                 """;
 
         try (Connection connection =

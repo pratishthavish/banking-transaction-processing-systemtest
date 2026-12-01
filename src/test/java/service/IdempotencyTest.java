@@ -106,26 +106,26 @@ class IdempotencyTest {
     }
 
     @Test
-    void failedTxnAllowRetryWithSameKey() {
+    void rejectedTxnRequiresNewIdempotencyKeyForRetry() {
         AccountRepository accountRepository = new AccountRepository();
         CustomerRepository customerRepository = new CustomerRepository();
         BankServiceImpl bankService = new BankServiceImpl();
 
         String customerId = UUID.randomUUID().toString();
-        Customer customer = new Customer(customerId,"Retry Test Customer","retry" + customerId + "@example.com");
+        Customer customer = new Customer(customerId, "Retry Test Customer", "retry" + customerId + "@example.com");
         customerRepository.save(customer);
-
-        String accountNumber = "IT"+UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        Account account = new Account(accountNumber,customerId,500.0,"SAVINGS");
+        String accountNumber = "IT" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        Account account = new Account(accountNumber, customerId, 500.0, "SAVINGS");
         accountRepository.save(account);
 
-        String idempotencyKey = UUID.randomUUID().toString();
-        assertThrows(RuntimeException.class,() -> bankService.withdraw(accountNumber,1000.0,"Retry Test Withdrawal",idempotencyKey));
+        String originalKey = UUID.randomUUID().toString();
+        assertThrows(RuntimeException.class, () -> bankService.withdraw(accountNumber, 1000.0, "Retry Test Withdrawal", originalKey));
+        assertThrows(RuntimeException.class, () -> bankService.withdraw(accountNumber, 1000.0, "Retry Test Withdrawal", originalKey));
 
-        bankService.deposit(accountNumber,1000.0,"Adding funds",UUID.randomUUID().toString());
-        bankService.withdraw(accountNumber,1000.0,"Retry Test Withdrawal", idempotencyKey);
+        bankService.deposit(accountNumber, 1000.0, "Adding funds", UUID.randomUUID().toString());
+        bankService.withdraw(accountNumber, 1000.0, "Retry Test Withdrawal", UUID.randomUUID().toString());
         double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-        assertEquals(500.0, finalBalance,0.01,"Failed transaction should be retryable with the same key");
+        assertEquals(500.0, finalBalance, 0.01, "Withdrawal should succeed when retried with a new idempotency key");
     }
 
 }

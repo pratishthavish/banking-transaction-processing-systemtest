@@ -1,0 +1,57 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Details | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+    <p class="sidebar-label">MAIN MENU</p>
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html" class="active">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+    <header class="admin-topbar">
+        <div>
+            <h1>Transaction Details</h1>
+            <p>View complete transaction information.</p>
+        </div>
+        <a href="accounts.html" class="table-action">Back to Accounts</a>
+    </header>
+
+    <section class="dashboard-content">
+        <section class="dashboard-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Transaction Information</h2>
+                    <p>Transaction details from the banking database</p>
+                </div>
+            </div>
+            <div id="transactionDetails">
+                <p>Loading transaction details...</p>
+            </div>
+        </section>
+    </section>
+</main>
+
+<script src="../js/transaction-details.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>

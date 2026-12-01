@@ -10,6 +10,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const sampleLabel = document.querySelector(".sample-label");
 
     let accounts = [];
+    accountTable.addEventListener("click", event => {
+        const button = event.target.closest(".table-action");
+        if (!button) return;
+
+        const accountNumber = button.dataset.account;
+        if (!accountNumber) return;
+
+        window.location.href = `account-details.html?accountNo=${encodeURIComponent(accountNumber)}`;
+    });
 
     async function loadAccounts() {
         try {

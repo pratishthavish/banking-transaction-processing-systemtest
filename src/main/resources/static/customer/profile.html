@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/customer.css">
+</head>
+<body>
+
+<div class="customer-layout">
+
+    <aside class="customer-sidebar">
+        <h2>NG Bank</h2>
+        <p class="sidebar-label">CUSTOMER PORTAL</p>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="accounts.html">My Accounts</a>
+            <a href="deposit.html">Deposit Money</a>
+            <a href="withdraw.html">Withdraw Money</a>
+            <a href="transfer.html">Transfer Money</a>
+            <a href="statement.html">Account Statement</a>
+            <a href="profile.html" class="active">My Profile</a>
+
+        </nav>
+
+        <a href="../index.html" class="logout-link">Logout</a>
+    </aside>
+
+    <main class="customer-main">
+
+        <header class="customer-header">
+            <div>
+                <h1>My Profile</h1>
+                <p>View and manage your personal information.</p>
+            </div>
+            <div class="customer-avatar">RS</div>
+        </header>
+
+        <div class="sample-notice">
+            SAMPLE DATA — Profile information is not connected to the database.
+        </div>
+
+        <section class="customer-card profile-card">
+
+            <div class="profile-heading">
+                <div class="profile-avatar">RS</div>
+                <div>
+                    <h2>Rahul Sharma</h2>
+                    <p>Customer ID: CUST1001</p>
+                    <span class="status-success">Active Customer</span>
+                </div>
+            </div>
+
+            <hr>
+
+            <h3>Personal Information</h3>
+
+            <div class="profile-grid">
+                <div>
+                    <label>Full Name</label>
+                    <p>Rahul Sharma</p>
+                </div>
+
+                <div>
+                    <label>Date of Birth</label>
+                    <p>15 August 1998</p>
+                </div>
+
+                <div>
+                    <label>Email Address</label>
+                    <p>rahul.sharma@example.com</p>
+                </div>
+
+                <div>
+                    <label>Mobile Number</label>
+                    <p>+91 98765 43210</p>
+                </div>
+
+                <div>
+                    <label>Gender</label>
+                    <p>Male</p>
+                </div>
+
+                <div>
+                    <label>Customer Since</label>
+                    <p>January 2024</p>
+                </div>
+            </div>
+
+            <hr>
+
+            <h3>Address Information</h3>
+
+            <div class="profile-grid">
+                <div>
+                    <label>Address</label>
+                    <p>12 Civil Lines</p>
+                </div>
+
+                <div>
+                    <label>City</label>
+                    <p>Kanpur</p>
+                </div>
+
+                <div>
+                    <label>State</label>
+                    <p>Uttar Pradesh</p>
+                </div>
+
+                <div>
+                    <label>PIN Code</label>
+                    <p>208001</p>
+                </div>
+            </div>
+
+            <hr>
+
+            <h3>Account Information</h3>
+
+            <div class="profile-grid">
+                <div>
+                    <label>Customer ID</label>
+                    <p>CUST1001</p>
+                </div>
+
+                <div>
+                    <label>Total Bank Accounts</label>
+                    <p>2</p>
+                </div>
+
+                <div>
+                    <label>Primary Account</label>
+                    <p>**** **** 1001</p>
+                </div>
+
+                <div>
+                    <label>Account Status</label>
+                    <p class="credit">Active</p>
+                </div>
+            </div>
+
+            <div class="profile-actions">
+                <button type="button" class="banking-submit-btn">
+                    Edit Profile
+                </button>
+
+                <button type="button" class="statement-reset-btn">
+                    Change Password
+                </button>
+            </div>
+
+        </section>
+
+    </main>
+</div>
+<script src="../js/common.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="login-page">
+
+<header class="login-header">
+    <div class="brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+    <a href="../index.html" class="back-link">← Back to Home</a>
+</header>
+
+<main class="login-container">
+
+    <section class="login-card auth-card">
+        <div class="login-icon admin-icon">♙</div>
+
+        <p class="eyebrow">ADMINISTRATION PORTAL</p>
+        <h2>Admin Login</h2>
+        <p class="auth-description">
+            Sign in to manage banking operations and customer accounts.
+        </p>
+
+        <form id="adminLoginForm">
+
+            <div class="form-group">
+                <label for="adminEmail">Admin Email</label>
+                <input
+                        type="email"
+                        id="adminEmail"
+                        placeholder="Enter your admin email"
+                        required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="adminPassword">Password</label>
+                <input
+                        type="password"
+                        id="adminPassword"
+                        placeholder="Enter your password"
+                        required
+                >
+            </div>
+
+            <button type="submit" class="login-button admin-button">
+                Sign In
+            </button>
+
+        </form>
+
+        <p id="loginMessage" class="login-message"></p>
+
+        <p class="auth-note">
+            Authorized administrators only.
+        </p>
+    </section>
+
+</main>
+
+<footer class="login-footer">
+    <p>© 2026 NG Bank. All rights reserved.</p>
+    <p>Secure Banking • Reliable Transactions • Trusted Service</p>
+</footer>
+<script src="../js/common.js"></script>
+</body>
+</html>

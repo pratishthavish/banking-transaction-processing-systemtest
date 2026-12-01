@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transactions | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+
+    <p class="sidebar-label">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="dashboard.html">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html">▣ Accounts</a>
+        <a href="transactions.html" class="active">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+
+    <header class="admin-topbar">
+        <div>
+            <h1>Transaction Management</h1>
+            <p>Monitor and review all banking transactions.</p>
+        </div>
+
+        <div class="admin-profile">
+            <div class="profile-avatar">A</div>
+            <div>
+                <strong>Administrator</strong>
+                <small>System Admin</small>
+            </div>
+        </div>
+    </header>
+
+    <section class="dashboard-content">
+
+        <div class="section-heading">
+            <div>
+                <h2>All Transactions</h2>
+                <p>Review deposits, withdrawals, transfers and transaction statuses.</p>
+            </div>
+            <span class="live-label">LIVE DATA</span>
+        </div>
+
+        <div class="customer-summary">
+            <div class="stat-card">
+                <p>Total Transactions</p>
+                <h2 id="totalTransactions">0</h2>
+            </div>
+            <div class="stat-card">
+                <p>Successful</p>
+                <h2 id="successfulTransactions">0</h2>
+            </div>
+            <div class="stat-card">
+                <p>Failed / Rejected</p>
+                <h2 id="failedTransactions">0</h2>
+            </div>
+        </div>
+
+        <section class="dashboard-panel">
+
+            <div class="customer-toolbar">
+                <input
+                        type="search"
+                        id="transactionSearch"
+                        placeholder="Search transaction ID or account number..."
+                >
+
+                <select id="transactionType">
+                    <option value="">All Types</option>
+                    <option value="DEPOSIT">Deposit</option>
+                    <option value="WITHDRAW">Withdrawal</option>
+                    <option value="TRANSFER">Transfer</option>
+                </select>
+
+
+                <select id="transactionStatus">
+                    <option value="">All Statuses</option>
+                    <option value="SUCCESS">Success</option>
+                    <option value="FAILED_REJECTED">Failed / Rejected</option>
+                </select>
+
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Account Number</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Date & Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="transactionsTableBody">
+                    <tr>
+                        <td colspan="7">Loading transactions...</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </section>
+
+</main>
+
+<script src="../js/transactions.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>

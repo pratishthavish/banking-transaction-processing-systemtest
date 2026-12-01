@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/customer.css">
+</head>
+<body>
+
+<div class="customer-layout">
+
+    <aside class="customer-sidebar">
+        <h2>NG Bank</h2>
+        <p class="sidebar-label">CUSTOMER PORTAL</p>
+
+        <nav>
+            <a href="dashboard.html" class="active">Dashboard</a>
+            <a href="accounts.html">My Accounts</a>
+            <a href="deposit.html">Deposit Money</a>
+            <a href="withdraw.html">Withdraw Money</a>
+            <a href="transfer.html">Transfer Money</a>
+            <a href="statement.html">Account Statement</a>
+            <a href="profile.html">My Profile</a>
+
+        </nav>
+
+        <a href="../index.html" class="logout-link">Logout</a>
+    </aside>
+
+    <main class="customer-main">
+
+        <header class="customer-header">
+            <div>
+                <h1>Welcome back, Rahul!</h1>
+                <p>Here's an overview of your banking activity.</p>
+            </div>
+            <div class="customer-avatar">RS</div>
+        </header>
+
+        <div class="sample-notice">
+            SAMPLE DATA — Not connected to the live database
+        </div>
+
+        <section class="customer-summary">
+            <div class="customer-card">
+                <p>Total Balance</p>
+                <h2>₹45,250.00</h2>
+                <span>Across all your accounts</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Savings Account</p>
+                <h2>₹35,250.00</h2>
+                <span>•••• •••• 1001</span>
+            </div>
+
+            <div class="customer-card">
+                <p>Current Account</p>
+                <h2>₹10,000.00</h2>
+                <span>•••• •••• 1002</span>
+            </div>
+        </section>
+
+        <section class="quick-actions">
+            <h2>Quick Banking</h2>
+
+            <div class="action-grid">
+                <a href="deposit.html" class="action-card">
+                    <span>＋</span>
+                    <h3>Deposit</h3>
+                    <p>Add money to your account</p>
+                </a>
+
+                <a href="withdraw.html" class="action-card">
+                    <span>−</span>
+                    <h3>Withdraw</h3>
+                    <p>Withdraw money securely</p>
+                </a>
+
+                <a href="transfer.html" class="action-card">
+                    <span>⇄</span>
+                    <h3>Transfer</h3>
+                    <p>Send money to another account</p>
+                </a>
+
+                <a href="statement.html" class="action-card">
+                    <span>▤</span>
+                    <h3>Statement</h3>
+                    <p>View your transaction history</p>
+                </a>
+            </div>
+        </section>
+
+        <section class="recent-transactions">
+            <div class="section-heading">
+                <h2>Recent Transactions</h2>
+                <a href="statement.html">View All</a>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Description</th>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr>
+                        <td>TXN1001</td>
+                        <td>Salary Credit</td>
+                        <td>28 Nov 2026</td>
+                        <td>Deposit</td>
+                        <td class="credit">+ ₹25,000</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1002</td>
+                        <td>Online Shopping</td>
+                        <td>27 Nov 2026</td>
+                        <td>Withdrawal</td>
+                        <td class="debit">− ₹2,500</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1003</td>
+                        <td>Transfer to Account</td>
+                        <td>26 Nov 2026</td>
+                        <td>Transfer</td>
+                        <td class="debit">− ₹5,000</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>TXN1004</td>
+                        <td>Electricity Bill</td>
+                        <td>25 Nov 2026</td>
+                        <td>Withdrawal</td>
+                        <td class="debit">− ₹1,200</td>
+                        <td><span class="status-success">Success</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+<script src="../js/common.js"></script>
+</body>
+</html>

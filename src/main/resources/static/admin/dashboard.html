@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | NG Bank</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-layout">
+
+<aside class="admin-sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">B</div>
+        <span>NG Bank</span>
+    </div>
+
+    <p class="sidebar-label">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="dashboard.html" class="active">▦ Dashboard</a>
+        <a href="customers.html">♙ Customers</a>
+        <a href="accounts.html">▣ Accounts</a>
+        <a href="transactions.html">⇄ Transactions</a>
+        <a href="reports.html">▤ Reports & Analytics</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <a href="../index.html">↪ Logout</a>
+    </div>
+</aside>
+
+<main class="admin-main">
+
+    <header class="admin-topbar">
+        <div>
+            <h1>Dashboard Overview</h1>
+            <p>Welcome to your banking administration panel.</p>
+        </div>
+
+        <div class="admin-profile">
+            <div class="profile-avatar">A</div>
+            <div>
+                <strong>Administrator</strong>
+                <small>System Admin</small>
+            </div>
+        </div>
+    </header>
+
+    <section class="dashboard-content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Banking Overview</h2>
+                <p>Here's what's happening with your bank today.</p>
+            </div>
+            <span class="live-label">LIVE DATA</span>
+        </div>
+
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <div class="stat-icon blue">♙</div>
+                <p>Total Customers</p>
+                <h2 id="totalCustomers">0</h2>
+                <small>Registered customers</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon green">▣</div>
+                <p>Total Accounts</p>
+                <h2 id="totalAccounts">0</h2>
+                <small>Bank accounts</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon purple">⇄</div>
+                <p>Total Transactions</p>
+                <h2 id="totalTransactions">0</h2>
+                <small>All recorded transactions</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon red">!</div>
+                <p>Failed Transactions</p>
+                <h2 id="failedTransactions">0</h2>
+                <small>Failed or rejected transactions</small>
+            </div>
+
+        </div>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Transaction Activity</h2>
+                    <p>Overall transaction summary</p>
+                </div>
+                <a href="reports.html">View Reports →</a>
+            </div>
+
+            <div class="activity-summary">
+                <div>
+                    <small>Total Deposits</small>
+                    <h3 id="totalDeposits">₹0.00</h3>
+                </div>
+                <div>
+                    <small>Total Withdrawals</small>
+                    <h3 id="totalWithdrawals">₹0.00</h3>
+                </div>
+                <div>
+                    <small>Total Transfers</small>
+                    <h3 id="totalTransfers">₹0.00</h3>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Recent Transactions</h2>
+                    <p>Latest banking activities</p>
+                </div>
+                <a href="transactions.html">View All →</a>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Account</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="recentTransactions">
+                    <tr>
+                        <td colspan="5">Loading recent transactions...</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Quick Reports</h2>
+                    <p>Access important banking analytics</p>
+                </div>
+            </div>
+
+            <div class="quick-report-grid">
+                <a href="reports.html">Top 10 Accounts by Transaction Volume →</a>
+                <a href="reports.html">Failed Transactions by Reason →</a>
+                <a href="reports.html">Daily Transaction Amount by Type →</a>
+                <a href="reports.html">Accounts with More Than N Transactions →</a>
+                <a href="reports.html">Customer Transaction History →</a>
+            </div>
+        </section>
+
+    </section>
+
+</main>
+
+<script src="../js/dashboard.js"></script>
+<script src="../js/common.js"></script>
+</body>
+</html>
