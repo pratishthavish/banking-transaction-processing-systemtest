@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const transactionSearch = document.getElementById("transactionSearch");
     const transactionType = document.getElementById("transactionType");
     const transactionStatus = document.getElementById("transactionStatus");
+    const exportTransactionsBtn = document.getElementById("exportTransactionsBtn");
 
     let allTransactions = [];
 
@@ -48,6 +49,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     transactionSearch.addEventListener("input", filterTransactions);
     transactionType.addEventListener("change", filterTransactions);
     transactionStatus.addEventListener("change", filterTransactions);
+    exportTransactionsBtn.addEventListener("click", exportTransactionsCSV);
 
     function updateSummary() {
         const successful = allTransactions.filter(
@@ -64,12 +66,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("failedTransactions").textContent = failedOrRejected;
     }
 
-    function filterTransactions() {
+    function getFilteredTransactions() {
         const searchValue = transactionSearch.value.trim().toLowerCase();
         const selectedType = transactionType.value;
         const selectedStatus = transactionStatus.value;
 
-        const filteredTransactions = allTransactions.filter(transaction => {
+        return allTransactions.filter(transaction => {
             const matchesSearch =
                 (transaction.id || "").toLowerCase().includes(searchValue) ||
                 (transaction.accountNumber || "").toLowerCase().includes(searchValue) ||
@@ -86,8 +88,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             return matchesSearch && matchesType && matchesStatus;
         });
+    }
 
-        renderTransactions(filteredTransactions);
+    function filterTransactions() {
+        renderTransactions(getFilteredTransactions());
     }
 
     function renderTransactions(transactions) {
@@ -114,6 +118,69 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             transactionsTableBody.appendChild(row);
         });
+    }
+
+    function exportTransactionsCSV() {
+        const transactions = getFilteredTransactions();
+
+        if (!transactions.length) {
+            alert("No transactions available to export.");
+            return;
+        }
+
+        const headers = [
+            "Transaction ID",
+            "Account Number",
+            "Source Account",
+            "Destination Account",
+            "Type",
+            "Amount (INR)",
+            "Date & Time",
+            "Note",
+            "Status"
+        ];
+
+        const rows = transactions.map(transaction => [
+            transaction.id,
+            transaction.accountNumber,
+            transaction.sourceAccountNumber,
+            transaction.destinationAccountNumber,
+            transaction.type,
+            transaction.amount,
+            transaction.timestamp,
+            transaction.note,
+            transaction.status
+        ]);
+
+        const csvContent = [headers, ...rows]
+            .map(row => row.map(csvEscape).join(","))
+            .join("\r\n");
+
+        const blob = new Blob(["\uFEFF" + csvContent], {
+            type: "text/csv;charset=utf-8;"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = `NG_Bank_Transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(value) {
+        let text = String(value ?? "");
+
+        if (/^[=+\-@\t\r]/.test(text)) {
+            text = "'" + text;
+        }
+
+        return `"${text.replace(/"/g, '""')}"`;
     }
 
     transactionsTableBody.addEventListener("click", event => {

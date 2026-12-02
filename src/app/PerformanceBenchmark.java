@@ -11,8 +11,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 public class PerformanceBenchmark {
-    private static final int TOTAL_TRANSACTIONS = 5000;
-    private static final double INITIAL_BALANCE = 2500.0;
+    private static final int TOTAL_TRANSACTIONS = 50000;
+    private static final double INITIAL_BALANCE = 50000.0;
     private static final double WITHDRAWAL_AMOUNT = 1.0;
     public static void main(String args[])throws Exception{
         int []workerCounts={1,5,10,20};

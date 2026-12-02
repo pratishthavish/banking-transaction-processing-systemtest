@@ -64,6 +64,9 @@
                     <h2>1. Top 10 Accounts by Transaction Volume</h2>
                     <p>Accounts ranked by number of transactions.</p>
                 </div>
+                <button type="button" class="report-button" id="exportTopAccountsBtn">
+                    Export CSV
+                </button>
             </div>
 
             <div class="table-wrapper">
@@ -88,8 +91,11 @@
             <div class="panel-heading">
                 <div>
                     <h2>2. Failed and Rejected Transactions</h2>
-                    <p>View transaction counts by actual status.</p>
+                    <p>View the combined count of failed and rejected transactions.</p>
                 </div>
+                <button type="button" class="report-button" id="exportFailureReportBtn">
+                    Export CSV
+                </button>
             </div>
 
             <div class="report-reason-grid" id="failedReasons">
@@ -107,6 +113,9 @@
                     <h2>3. Daily Transaction Amount by Type</h2>
                     <p>Compare daily deposits, withdrawals and transfers.</p>
                 </div>
+                <button type="button" class="report-button" id="exportDailyTransactionsBtn">
+                    Export CSV
+                </button>
             </div>
 
             <div class="table-wrapper">
@@ -133,6 +142,9 @@
                     <h2>4. Accounts with More Than N Transactions</h2>
                     <p>Find accounts with high transaction activity.</p>
                 </div>
+                <button type="button" class="report-button" id="exportThresholdAccountsBtn">
+                    Export CSV
+                </button>
             </div>
 
             <div class="report-filter">
@@ -163,6 +175,9 @@
                     <h2>5. Complete Transaction History by Customer</h2>
                     <p>Review transactions belonging to a selected customer.</p>
                 </div>
+                <button type="button" class="report-button" id="exportCustomerHistoryBtn">
+                    Export CSV
+                </button>
             </div>
 
             <div class="report-filter">

@@ -99,6 +99,42 @@ public class BankingHttpServer {
             }
         });
 
+        server.createContext("/api/reports/failed-transactions", exchange -> {
+            if (!exchange.getRequestMethod().equals("GET")) {
+                exchange.getResponseHeaders().set("Allow", "GET");
+                exchange.sendResponseHeaders(405, -1);
+                exchange.close();
+                return;
+            }
+
+            try {
+                String response = objectMapper.writeValueAsString(
+                        bankService.getFailedTransactionSummary()
+                );
+                byte[] responseBytes = response.getBytes(StandardCharsets.UTF_8);
+
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.getResponseHeaders().set("Cache-Control", "no-store");
+                exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+                exchange.sendResponseHeaders(200, responseBytes.length);
+
+                try (var output = exchange.getResponseBody()) {
+                    output.write(responseBytes);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                byte[] errorBytes = "{\"error\":\"Unable to retrieve failed transaction report\"}"
+                        .getBytes(StandardCharsets.UTF_8);
+
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.sendResponseHeaders(500, errorBytes.length);
+
+                try (var output = exchange.getResponseBody()) {
+                    output.write(errorBytes);
+                }
+            }
+        });
+
         server.createContext("/api/health", exchange -> {
             if (!exchange.getRequestMethod().equals("GET")) {
                 exchange.sendResponseHeaders(405, -1);

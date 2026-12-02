@@ -1,8 +1,12 @@
 package repository;
 
+import dto.FailureReasonSummary;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class FailedTransactionRepository {
     public void save(Connection connection, String transactionId, String failureReason) throws SQLException {
@@ -20,4 +24,28 @@ public class FailedTransactionRepository {
             statement.executeUpdate();
         }
     }
+
+
+
+    public List<FailureReasonSummary> findFailureReasonSummary(Connection connection) throws SQLException {
+        String sql = """
+            SELECT reason AS failure_reason, COUNT(*) AS total
+            FROM transaction_audit
+            WHERE outcome IN ('FAILED', 'REJECTED')
+            GROUP BY reason
+            ORDER BY total DESC
+            """;
+        List<FailureReasonSummary> summaries = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                summaries.add(new FailureReasonSummary(
+                        resultSet.getString("failure_reason"),
+                        resultSet.getLong("total")
+                ));
+            }
+        }
+        return summaries;
+    }
+
 }

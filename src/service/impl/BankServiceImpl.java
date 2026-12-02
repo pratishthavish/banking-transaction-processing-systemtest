@@ -1,4 +1,3 @@
-
 package service.impl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +25,7 @@ import repository.FailedTransactionRepository;
 import repository.TransactionAuditRepository;
 import dto.AccountSummary;
 import dto.TransactionResponse;
+import dto.FailureReasonSummary;
 public class BankServiceImpl implements BankService {
     private static final Logger logger=LoggerFactory.getLogger(BankServiceImpl.class);
     private final AccountRepository accountRepository = new AccountRepository();
@@ -369,5 +369,15 @@ public class BankServiceImpl implements BankService {
         int size = accountRepository.findAll().size() + 1;
 
         return String.format("AC%06d", size);
+    }
+
+    @Override
+    public List<FailureReasonSummary> getFailedTransactionSummary() {
+        try (Connection connection = DBConnection.getConnection()) {
+            return failedTransactionRepository.findFailureReasonSummary(connection);
+        } catch (SQLException e) {
+            logger.error("Unable to retrieve failed transaction summary", e);
+            throw new RuntimeException("Unable to retrieve failed transaction summary", e);
+        }
     }
 }

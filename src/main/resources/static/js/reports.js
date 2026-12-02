@@ -11,6 +11,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     let accountData = [];
     let allTransactions = [];
     let customers = [];
+    let topAccountsData = [];
+    let failureReportData = [];
+    let dailyReportData = [];
+    let thresholdReportData = [];
+    let customerHistoryData = [];
 
     try {
         const accountsResponse = await fetch("/api/accounts");
@@ -47,7 +52,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         allTransactions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
         loadTopAccounts();
-        loadFailureReport();
+        await loadFailureReport();
         loadDailyReport();
         loadThresholdReport();
         loadCustomers();
@@ -74,6 +79,75 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("viewHistory").addEventListener("click", loadCustomerHistory);
 
+    document.getElementById("exportTopAccountsBtn").addEventListener("click", () => {
+        exportCSV("NG_Bank_Top_Accounts", [
+            ["Rank", "Account Number", "Customer", "Transaction Count", "Successful Transaction Amount (INR)"],
+            ...topAccountsData.map((item, index) => [
+                index + 1,
+                item.account.accountNo,
+                item.account.customerName,
+                item.count,
+                item.amount.toFixed(2)
+            ])
+        ]);
+    });
+
+    document.getElementById("exportFailureReportBtn").addEventListener("click", () => {
+        exportCSV("NG_Bank_Failed_Transactions_By_Reason", [
+            ["Failure Reason", "Transaction Count"],
+            ...failureReportData.map(item => [
+                item.reason || "Unknown reason",
+                item.count
+            ])
+        ]);
+    });
+
+    document.getElementById("exportDailyTransactionsBtn").addEventListener("click", () => {
+        exportCSV("NG_Bank_Daily_Transactions", [
+            ["Date", "Deposits (INR)", "Withdrawals (INR)", "Transfers (INR)", "Total Amount (INR)"],
+            ...dailyReportData.map(item => [
+                item.date,
+                item.deposits.toFixed(2),
+                item.withdrawals.toFixed(2),
+                item.transfers.toFixed(2),
+                item.total.toFixed(2)
+            ])
+        ]);
+    });
+
+    document.getElementById("exportThresholdAccountsBtn").addEventListener("click", () => {
+        exportCSV("NG_Bank_Accounts_Transaction_Threshold", [
+            ["Account Number", "Customer", "Transaction Count"],
+            ...thresholdReportData.map(item => [
+                item.account.accountNo,
+                item.account.customerName,
+                item.transactions.length
+            ])
+        ]);
+    });
+
+    document.getElementById("exportCustomerHistoryBtn").addEventListener("click", () => {
+        if (!customerHistoryData.length) {
+            alert("Please select a customer and view their transaction history first.");
+            return;
+        }
+
+        const customer = customers.find(item => item.email === customerSelect.value);
+        const customerName = customer ? customer.name.replace(/[^a-z0-9_-]/gi, "_") : "Customer";
+
+        exportCSV(`NG_Bank_${customerName}_Transaction_History`, [
+            ["Transaction ID", "Account Number", "Type", "Amount (INR)", "Date & Time", "Status"],
+            ...customerHistoryData.map(transaction => [
+                transaction.id,
+                transaction.accountNumber,
+                transaction.type,
+                Number(transaction.amount).toFixed(2),
+                formatDateTime(transaction.timestamp),
+                transaction.status
+            ])
+        ]);
+    });
+
     function loadTopAccounts() {
         const rankedAccounts = accountData.map(({account, transactions}) => {
             const successfulAmount = transactions
@@ -88,6 +162,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
 
         rankedAccounts.sort((a, b) => b.count - a.count);
+        topAccountsData = rankedAccounts.slice(0, 10);
         topAccountsBody.innerHTML = "";
 
         if (!rankedAccounts.length) {
@@ -95,7 +170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        rankedAccounts.slice(0, 10).forEach((item, index) => {
+        topAccountsData.forEach((item, index) => {
             const row = document.createElement("tr");
 
             row.innerHTML = `
@@ -110,22 +185,57 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    async function loadFailureReport() {
+        failedReasons.innerHTML = "<p>Loading failure report...</p>";
+        failureReportData = [];
 
-    function loadFailureReport() {
-        const failed = allTransactions.filter(
-            transaction => transaction.status === "FAILED" ||
-                transaction.status === "REJECTED"
-        ).length;
+        try {
+            const response = await fetch("/api/reports/failed-transactions");
 
-        failedReasons.innerHTML = `
-        <div class="reason-card">
-            <span>Failed / Rejected Transactions</span>
-            <h2>${failed}</h2>
-            <small>Combined failed and rejected transactions</small>
-        </div>
-    `;
+            if (!response.ok) {
+                throw new Error("Unable to retrieve failure report.");
+            }
+
+            failureReportData = await response.json();
+            failedReasons.innerHTML = "";
+
+            if (!failureReportData.length) {
+                failedReasons.innerHTML = `
+                    <div class="reason-card">
+                        <span>No failed transactions found.</span>
+                        <h2>0</h2>
+                    </div>
+                `;
+                return;
+            }
+
+            const totalFailed = failureReportData.reduce(
+                (sum, item) => sum + Number(item.count), 0
+            );
+
+            failedReasons.innerHTML = `
+                <div class="reason-card">
+                    <span>Total Failed Transactions</span>
+                    <h2>${totalFailed}</h2>
+                </div>
+                ${failureReportData.map(item => `
+                    <div class="reason-card">
+                        <span>${escapeHTML(item.reason || "Unknown reason")}</span>
+                        <h2>${Number(item.count)}</h2>
+                        <small>Transactions</small>
+                    </div>
+                `).join("")}
+            `;
+        } catch (error) {
+            console.error("Failure report error:", error);
+            failureReportData = [];
+            failedReasons.innerHTML = `
+                <div class="reason-card">
+                    <span>Unable to load failure report.</span>
+                </div>
+            `;
+        }
     }
-
 
     function loadDailyReport() {
         const dailyData = new Map();
@@ -164,22 +274,27 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         dailyTransactionsBody.innerHTML = "";
 
+        dailyReportData = sortedDays.map(([date, data]) => ({
+            date,
+            ...data,
+            total: data.deposits + data.withdrawals + data.transfers
+        }));
+
         if (!sortedDays.length) {
             dailyTransactionsBody.innerHTML =
                 '<tr><td colspan="5">No successful transactions found.</td></tr>';
             return;
         }
 
-        sortedDays.forEach(([dateKey, data]) => {
-            const total = data.deposits + data.withdrawals + data.transfers;
+        dailyReportData.forEach(item => {
             const row = document.createElement("tr");
 
             row.innerHTML = `
-                <td>${formatDate(dateKey)}</td>
-                <td>${formatCurrency(data.deposits)}</td>
-                <td>${formatCurrency(data.withdrawals)}</td>
-                <td>${formatCurrency(data.transfers)}</td>
-                <td>${formatCurrency(total)}</td>
+                <td>${formatDate(item.date)}</td>
+                <td>${formatCurrency(item.deposits)}</td>
+                <td>${formatCurrency(item.withdrawals)}</td>
+                <td>${formatCurrency(item.transfers)}</td>
+                <td>${formatCurrency(item.total)}</td>
             `;
 
             dailyTransactionsBody.appendChild(row);
@@ -188,9 +303,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function loadThresholdReport(minimum = Number(minimumTransactions.value)) {
         const filteredAccounts = accountData
-            .filter(item => item.transactions.length >= minimum)
+            .filter(item => item.transactions.length > minimum)
             .sort((a, b) => b.transactions.length - a.transactions.length);
 
+        thresholdReportData = filteredAccounts;
         accountsThresholdBody.innerHTML = "";
 
         if (!filteredAccounts.length) {
@@ -247,6 +363,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const selectedEmail = customerSelect.value;
 
         customerHistoryBody.innerHTML = "";
+        customerHistoryData = [];
 
         if (!selectedEmail) {
             customerHistoryBody.innerHTML =
@@ -272,6 +389,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         const transactions = Array.from(transactionMap.values())
             .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
+        customerHistoryData = transactions;
+
         if (!transactions.length) {
             customerHistoryBody.innerHTML =
                 '<tr><td colspan="6">No transactions found for this customer.</td></tr>';
@@ -292,6 +411,41 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             customerHistoryBody.appendChild(row);
         });
+    }
+
+    function exportCSV(fileName, rows) {
+        if (!rows || rows.length <= 1) {
+            alert("No report data available to export.");
+            return;
+        }
+
+        const csvContent = "\uFEFF" + rows.map(row =>
+            row.map(value => {
+                let text = String(value ?? "");
+
+                if (/^[\s]*[=+\-@]/.test(text)) {
+                    text = "'" + text;
+                }
+
+                return `"${text.replace(/"/g, '""')}"`;
+            }).join(",")
+        ).join("\r\n");
+
+        const blob = new Blob([csvContent], {
+            type: "text/csv;charset=utf-8;"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = `${fileName}_${new Date().toISOString().slice(0, 10)}.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function formatCurrency(amount) {
