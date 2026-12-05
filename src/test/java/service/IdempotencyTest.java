@@ -15,6 +15,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import util.DBConnection;
+import java.sql.Statement;
 class IdempotencyTest {
 
     @Test
@@ -128,4 +133,147 @@ class IdempotencyTest {
         assertEquals(500.0, finalBalance, 0.01, "Withdrawal should succeed when retried with a new idempotency key");
     }
 
+    @Test
+    void rejectedWithdrawalIsRecordedInDatabase() throws Exception {
+        AccountRepository accountRepository = new AccountRepository();
+        CustomerRepository customerRepository = new CustomerRepository();
+        BankServiceImpl bankService = new BankServiceImpl();
+
+        String customerId = UUID.randomUUID().toString();
+        Customer customer = new Customer(customerId, "Failure Audit Test Customer", "audit" + customerId + "@example.com");
+        customerRepository.save(customer);
+
+        String accountNumber = "IT" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        accountRepository.save(new Account(accountNumber, customerId, 500.0, "SAVINGS"));
+
+        String idempotencyKey = UUID.randomUUID().toString();
+
+        assertThrows(RuntimeException.class,
+                () -> bankService.withdraw(accountNumber, 1000.0, "Failure Audit Test", idempotencyKey));
+
+        double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+        assertEquals(500.0, finalBalance, 0.01, "Rejected withdrawal must not change the balance");
+
+        String transactionId;
+        String status;
+
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT transaction_id, status FROM bank_transaction WHERE idempotency_key = ?")) {
+            statement.setString(1, idempotencyKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next(), "Rejected transaction must be stored in bank_transaction");
+                transactionId = resultSet.getString("transaction_id");
+                status = resultSet.getString("status");
+                assertFalse(resultSet.next(), "Only one transaction should be recorded for this idempotency key");
+            }
+        }
+
+        assertEquals("REJECTED", status);
+
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT outcome, reason FROM transaction_audit WHERE transaction_id = ?")) {
+            statement.setString(1, transactionId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertTrue(resultSet.next(), "Rejected transaction must have an audit record");
+                assertEquals("REJECTED", resultSet.getString("outcome"));
+                assertEquals("Insufficient balance", resultSet.getString("reason"));
+                assertFalse(resultSet.next(), "Only one audit record should exist for this transaction");
+            }
+        }
+    }
+    @Test
+    void failedWithdrawalIsRecordedInDatabase() throws Exception {
+        AccountRepository accountRepository = new AccountRepository();
+        CustomerRepository customerRepository = new CustomerRepository();
+        BankServiceImpl bankService = new BankServiceImpl();
+
+        String customerId = UUID.randomUUID().toString();
+        customerRepository.save(new Customer(customerId, "Database Failure Test Customer", "dbfailure" + customerId + "@example.com"));
+
+        String accountNumber = "IT" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        accountRepository.save(new Account(accountNumber, customerId, 1000.0, "SAVINGS"));
+
+        String idempotencyKey = UUID.randomUUID().toString();
+
+        String functionSql = """
+            CREATE OR REPLACE FUNCTION test_force_withdrawal_failure()
+            RETURNS TRIGGER AS $$
+            BEGIN
+                IF OLD.account_no = '%s' THEN
+                    RAISE EXCEPTION 'Simulated database failure for FAILED transaction test';
+                END IF;
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql
+            """.formatted(accountNumber);
+
+        try (Connection connection = DBConnection.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute(functionSql);
+            statement.execute("""
+                CREATE TRIGGER test_withdrawal_failure_trigger
+                BEFORE UPDATE ON account
+                FOR EACH ROW
+                EXECUTE FUNCTION test_force_withdrawal_failure()
+                """);
+        }
+
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> bankService.withdraw(accountNumber, 500.0, "Database Failure Test", idempotencyKey));
+
+            double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+            assertEquals(1000.0, finalBalance, 0.01, "Failed withdrawal must roll back the balance update");
+
+            String transactionId;
+
+            try (Connection connection = DBConnection.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                         "SELECT transaction_id, status FROM bank_transaction WHERE idempotency_key = ?")) {
+                statement.setString(1, idempotencyKey);
+
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    assertTrue(resultSet.next(), "Failed transaction must be recorded");
+                    transactionId = resultSet.getString("transaction_id");
+                    assertEquals("FAILED", resultSet.getString("status"));
+                    assertFalse(resultSet.next(), "Only one transaction should be recorded");
+                }
+            }
+
+            try (Connection connection = DBConnection.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                         "SELECT failure_reason FROM failed_transaction WHERE transaction_id = ?")) {
+                statement.setString(1, transactionId);
+
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    assertTrue(resultSet.next(), "Failed transaction reason must be recorded");
+                    assertTrue(resultSet.getString("failure_reason").contains("Simulated database failure"));
+                    assertFalse(resultSet.next());
+                }
+            }
+
+            try (Connection connection = DBConnection.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                         "SELECT outcome, reason FROM transaction_audit WHERE transaction_id = ?")) {
+                statement.setString(1, transactionId);
+
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    assertTrue(resultSet.next(), "Failed transaction must have an audit record");
+                    assertEquals("FAILED", resultSet.getString("outcome"));
+                    assertTrue(resultSet.getString("reason").contains("Simulated database failure"));
+                    assertFalse(resultSet.next());
+                }
+            }
+        } finally {
+            try (Connection connection = DBConnection.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.execute("DROP TRIGGER IF EXISTS test_withdrawal_failure_trigger ON account");
+                statement.execute("DROP FUNCTION IF EXISTS test_force_withdrawal_failure()");
+            }
+        }
+    }
 }
