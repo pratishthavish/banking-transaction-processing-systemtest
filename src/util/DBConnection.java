@@ -1,25 +1,56 @@
 
 package util;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-
+import com.zaxxer.hikari.HikariPoolMXBean;
 public class DBConnection {
+    private static final String URL = "jdbc:postgresql://localhost:5432/banking_db";
+    private static final String USER = "postgres";
+    private static final String PASSWORD = System.getenv("DB_PASSWORD");
 
-    private static final String url =
-            "jdbc:postgresql://localhost:5432/banking_db";
-
-    private static final String user = "postgres";
-
-    private static final String password =
-            System.getenv("DB_PASSWORD");
-
-    public static Connection getConnection() throws SQLException {
-        if (password == null || password.isBlank()) {
-            throw new SQLException("DB_PASSWORD environment variable is not set");
+    private static final HikariDataSource dataSource = createDataSource();
+    private static HikariDataSource createDataSource() {
+        if (PASSWORD == null || PASSWORD.isBlank()) {
+            throw new IllegalStateException("DB_PASSWORD environment variable is not set");
         }
 
-        return DriverManager.getConnection(url, user, password);
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(URL);
+        config.setUsername(USER);
+        config.setPassword(PASSWORD);
+        config.setDriverClassName("org.postgresql.Driver");
+
+        // Connection pool configuration
+        config.setPoolName("NGBankConnectionPool");
+        config.setRegisterMbeans(true);
+        config.setMaximumPoolSize(Integer.parseInt(System.getenv().getOrDefault("DB_POOL_SIZE", "20")));
+        config.setMinimumIdle(Integer.parseInt(System.getenv().getOrDefault("DB_MIN_IDLE", "2")));
+        config.setConnectionTimeout(30000);
+        config.setIdleTimeout(600000);
+        config.setMaxLifetime(1800000);
+
+        return new HikariDataSource(config);
+    }
+
+    public static Connection getConnection() throws SQLException {
+        return dataSource.getConnection();
+    }
+
+    public static void closePool() {
+        if (dataSource != null && !dataSource.isClosed()) {
+            dataSource.close();
+        }
+    }
+    public static void printPoolStats() {
+        HikariPoolMXBean pool = dataSource.getHikariPoolMXBean();
+        System.out.println("HikariCP Pool Stats:");
+        System.out.println("Active connections: " + pool.getActiveConnections());
+        System.out.println("Idle connections: " + pool.getIdleConnections());
+        System.out.println("Total connections: " + pool.getTotalConnections());
+        System.out.println("Waiting threads: " + pool.getThreadsAwaitingConnection());
     }
 }

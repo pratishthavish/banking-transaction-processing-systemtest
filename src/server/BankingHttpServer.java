@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import service.BankService;
+import util.DBConnection;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -292,6 +293,7 @@ public class BankingHttpServer {
         return "application/octet-stream";
     }
 
+
     public void stop() {
         if (server != null) {
             server.stop(0);
@@ -300,5 +302,9 @@ public class BankingHttpServer {
         if (executor != null) {
             executor.shutdown();
         }
+        DBConnection.closePool();
+        System.out.println("Database connection pool closed.");
     }
+
+
 }
