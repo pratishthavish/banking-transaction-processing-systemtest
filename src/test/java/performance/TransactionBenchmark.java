@@ -124,15 +124,15 @@ public class TransactionBenchmark {
                         throw new IllegalStateException("Benchmark integrity check failed for " + workers + " workers");
                     }
                 } finally {
-                    if (!executor.isTerminated()) {
-                        executor.shutdownNow();
-                        monitor.shutdownNow();
-                        monitor.awaitTermination(5, TimeUnit.SECONDS);
-                        if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
-                            throw new IllegalStateException("Benchmark executor did not terminate");
-                        }
+                monitor.shutdownNow();
+                monitor.awaitTermination(5, TimeUnit.SECONDS);
+                if (!executor.isTerminated()) {
+                    executor.shutdownNow();
+                    if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                        throw new IllegalStateException("Benchmark executor did not terminate");
                     }
                 }
+            }
             }
 
             System.out.println("\nAll benchmark runs completed successfully.");
