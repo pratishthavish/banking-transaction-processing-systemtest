@@ -7,6 +7,7 @@ import dto.AccountSummary;
 import dto.TransactionResponse;
 import dto.FailureReasonSummary;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface BankService {
@@ -15,9 +16,9 @@ public interface BankService {
     List<AccountSummary> getAccountSummaries();
     List<TransactionResponse> getTransactionResponses(String account);
     List<FailureReasonSummary> getFailedTransactionSummary();
-    void deposit(String accountNumber, Double amount, String note, String idempotencyKey);
-    void withdraw(String accountNumber, Double amount, String withdrawal, String idempotencyKey);
-    void transfer(String from, String to, Double amount, String transfer, String idempotencyKey);
+    void deposit(String accountNumber, BigDecimal amount, String note, String idempotencyKey);
+    void withdraw(String accountNumber, BigDecimal amount, String withdrawal, String idempotencyKey);
+    void transfer(String from, String to, BigDecimal amount, String transfer, String idempotencyKey);
     List<Transaction> getStatement(String account);
     List<Account> searchAccountByCustomerName(String q);
 }

@@ -1,5 +1,5 @@
-package service;
 
+package service;
 import domain.Account;
 import domain.Customer;
 import exceptions.InsufficientFundException;
@@ -20,20 +20,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConcurrencyTest {
     @Test
     void testMultipleSimultaneousWithdrawals() throws Exception {
-        double initialBalance = 10000.0;
-        List<Double> withdrawalAmounts = List.of(
-                1000.0, 2500.0, 3000.0, 4000.0, 1500.0,
-                2000.0, 500.0, 3500.0, 1000.0, 750.0
+        BigDecimal initialBalance = new BigDecimal("10000.00");
+        List<BigDecimal> withdrawalAmounts = List.of(
+                new BigDecimal("1000.00"), new BigDecimal("2500.00"),
+                new BigDecimal("3000.00"), new BigDecimal("4000.00"),
+                new BigDecimal("1500.00"), new BigDecimal("2000.00"),
+                new BigDecimal("500.00"), new BigDecimal("3500.00"),
+                new BigDecimal("1000.00"), new BigDecimal("750.00")
         );
         AccountRepository accountRepository = new AccountRepository();
         CustomerRepository customerRepository = new CustomerRepository();
         BankServiceImpl bankService = new BankServiceImpl();
         String customerId = UUID.randomUUID().toString();
-        Customer customer = new Customer(customerId, "Concurrency Test Customer",
-                "test" + customerId + "@example.com");
+        Customer customer = new Customer(customerId, "Concurrency Test Customer", "test" + customerId + "@example.com");
         customerRepository.save(customer);
-        String accountNumber = "CT" + UUID.randomUUID().toString()
-                .replace("-", "").substring(0, 12);
+        String accountNumber = "CT" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Account account = new Account(accountNumber, customerId, initialBalance, "SAVINGS");
         accountRepository.save(account);
 
@@ -47,51 +48,40 @@ class ConcurrencyTest {
         List<Future<Boolean>> results = new ArrayList<>();
 
         try {
-            for (Double amount : withdrawalAmounts) {
+            for (BigDecimal amount : withdrawalAmounts) {
                 Future<Boolean> result = executor.submit(() ->
-                        makeWithdrawal(bankService, accountNumber, amount, ready, start)
-                );
+                        makeWithdrawal(bankService, accountNumber, amount, ready, start));
                 results.add(result);
             }
 
             ready.await();
             System.out.println("All users are ready. Processing withdrawals...");
             start.countDown();
-
             int successfulWithdrawals = 0;
             int failedWithdrawals = 0;
-            double totalWithdrawn = 0.0;
+            BigDecimal totalWithdrawn = BigDecimal.ZERO;
 
             for (int i = 0; i < results.size(); i++) {
                 boolean success = results.get(i).get();
                 if (success) {
                     successfulWithdrawals++;
-                    totalWithdrawn += withdrawalAmounts.get(i);
+                    totalWithdrawn = totalWithdrawn.add(withdrawalAmounts.get(i));
                 } else {
                     failedWithdrawals++;
                 }
             }
 
-            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber)
-                    .orElseThrow().getBalance();
-
+            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
             System.out.println("\nWithdrawal Results:");
             System.out.println("Successful withdrawals: " + successfulWithdrawals);
             System.out.println("Failed withdrawals: " + failedWithdrawals);
             System.out.println("Total amount withdrawn: Rs. " + totalWithdrawn);
             System.out.println("Final account balance: Rs. " + finalBalance);
 
-            assertEquals(withdrawalAmounts.size(),
-                    successfulWithdrawals + failedWithdrawals);
-            assertTrue(finalBalance.compareTo(BigDecimal.ZERO) >= 0,
-                    "Account balance can never be negative");
-            assertEquals(0,
-                    BigDecimal.valueOf(initialBalance)
-                            .compareTo(BigDecimal.valueOf(totalWithdrawn).add(finalBalance)),
-                    "Account balance calculation is incorrect");
-            assertTrue(failedWithdrawals > 0,
-                    "Some withdrawals should fail due to insufficient funds");
-
+            assertEquals(withdrawalAmounts.size(), successfulWithdrawals + failedWithdrawals);
+            assertTrue(finalBalance.compareTo(BigDecimal.ZERO) >= 0, "Account balance can never be negative");
+            assertEquals(0, initialBalance.compareTo(totalWithdrawn.add(finalBalance)), "Account balance calculation is incorrect");
+            assertTrue(failedWithdrawals > 0, "Some withdrawals should fail due to insufficient funds");
             System.out.println("\nConcurrency test passed!");
         } finally {
             executor.shutdownNow();
@@ -100,18 +90,14 @@ class ConcurrencyTest {
 
     @Test
     void testSimultaneousWithdrawalsCannotOverdraw() throws Exception {
-        double initialBalance = 10000.0;
+        BigDecimal initialBalance = new BigDecimal("10000.00");
         AccountRepository accountRepository = new AccountRepository();
         CustomerRepository customerRepository = new CustomerRepository();
         BankServiceImpl bankService = new BankServiceImpl();
-
         String customerId = UUID.randomUUID().toString();
-        Customer customer = new Customer(customerId, "Concurrent Withdrawal Customer",
-                "withdrawal" + customerId + "@example.com");
+        Customer customer = new Customer(customerId, "Concurrent Withdrawal Customer", "withdrawal" + customerId + "@example.com");
         customerRepository.save(customer);
-
-        String accountNumber = "CT" + UUID.randomUUID().toString()
-                .replace("-", "").substring(0, 12);
+        String accountNumber = "CT" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Account account = new Account(accountNumber, customerId, initialBalance, "SAVINGS");
         accountRepository.save(account);
 
@@ -121,65 +107,38 @@ class ConcurrencyTest {
 
         try {
             Future<Boolean> withdrawal7000 = executor.submit(() ->
-                    makeWithdrawal(bankService, accountNumber, 7000.0, ready, start)
-            );
+                    makeWithdrawal(bankService, accountNumber, new BigDecimal("7000.00"), ready, start));
             Future<Boolean> withdrawal5000 = executor.submit(() ->
-                    makeWithdrawal(bankService, accountNumber, 5000.0, ready, start)
-            );
-
+                    makeWithdrawal(bankService, accountNumber, new BigDecimal("5000.00"), ready, start));
             ready.await();
             start.countDown();
-
             boolean result7000 = withdrawal7000.get();
             boolean result5000 = withdrawal5000.get();
-
-            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber)
-                    .orElseThrow().getBalance();
-
-            int successfulWithdrawals = (result7000 ? 1 : 0)
-                    + (result5000 ? 1 : 0);
+            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+            int successfulWithdrawals = (result7000 ? 1 : 0) + (result5000 ? 1 : 0);
 
             System.out.println("\nRs. 10,000 Concurrent Withdrawal Test");
-            System.out.println("Rs. 7,000 withdrawal: "
-                    + (result7000 ? "SUCCESS" : "FAILED"));
-            System.out.println("Rs. 5,000 withdrawal: "
-                    + (result5000 ? "SUCCESS" : "FAILED"));
+            System.out.println("Rs. 7,000 withdrawal: " + (result7000 ? "SUCCESS" : "FAILED"));
+            System.out.println("Rs. 5,000 withdrawal: " + (result5000 ? "SUCCESS" : "FAILED"));
             System.out.println("Final balance: Rs. " + finalBalance);
-
-            assertEquals(1, successfulWithdrawals,
-                    "Exactly one withdrawal must succeed");
-            assertTrue(finalBalance.compareTo(BigDecimal.ZERO) >= 0,
-                    "Account balance must never become negative");
-
-            boolean validBalance =
-                    finalBalance.compareTo(new BigDecimal("3000.00")) == 0
-                            || finalBalance.compareTo(new BigDecimal("5000.00")) == 0;
-
-            assertTrue(validBalance,
-                    "Final balance must be either Rs. 3,000 or Rs. 5,000");
-
+            assertEquals(1, successfulWithdrawals, "Exactly one withdrawal must succeed");
+            assertTrue(finalBalance.compareTo(BigDecimal.ZERO) >= 0, "Account balance must never become negative");
+            boolean validBalance = finalBalance.compareTo(new BigDecimal("3000.00")) == 0 || finalBalance.compareTo(new BigDecimal("5000.00")) == 0;
+            assertTrue(validBalance, "Final balance must be either Rs. 3,000 or Rs. 5,000");
             System.out.println("Concurrent withdrawal test passed!");
         } finally {
             executor.shutdownNow();
         }
     }
 
-    private boolean makeWithdrawal(BankServiceImpl bankService,
-                                   String accountNumber,
-                                   double amount,
-                                   CountDownLatch ready,
-                                   CountDownLatch start) throws InterruptedException {
+    private boolean makeWithdrawal(BankServiceImpl bankService, String accountNumber, BigDecimal amount, CountDownLatch ready, CountDownLatch start) throws InterruptedException {
         ready.countDown();
         start.await();
-
         try {
-            bankService.withdraw(accountNumber, amount,
-                    "Concurrent Withdrawal", UUID.randomUUID().toString());
+            bankService.withdraw(accountNumber, amount, "Concurrent Withdrawal", UUID.randomUUID().toString());
             return true;
         } catch (RuntimeException e) {
-            if (e.getCause() instanceof InsufficientFundException) {
-                return false;
-            }
+            if (e.getCause() instanceof InsufficientFundException) return false;
             throw e;
         }
     }

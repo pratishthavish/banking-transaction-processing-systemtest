@@ -54,11 +54,15 @@ public class BankServiceImpl implements BankService {
         }
     };
 
-    private BigDecimal validateAmount(Double amount) {
-        if (amount == null || !Double.isFinite(amount) || amount <= 0) {
+    private BigDecimal validateAmount(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new ValidationException("Amount must be greater than zero");
         }
-        return BigDecimal.valueOf(amount).setScale(2);
+        try {
+            return amount.setScale(2);
+        } catch (ArithmeticException e) {
+            throw new ValidationException("Amount cannot have more than 2 decimal places");
+        }
     }
 
     @Override
@@ -70,7 +74,7 @@ public class BankServiceImpl implements BankService {
         Customer customer = new Customer(customerId, name, email);
         customerRepository.save(customer);
         String accountNumber = getAccountNumber();
-        Account account = new Account(accountNumber, customerId, 0.0, accountType.toUpperCase());
+        Account account = new Account(accountNumber, customerId, BigDecimal.ZERO, accountType.toUpperCase());
         accountRepository.save(account);
         logger.info("New bank account is created successfully.\nAccount: {}, Customer: {}", accountNumber, name);
         return accountNumber;
@@ -83,12 +87,40 @@ public class BankServiceImpl implements BankService {
                 .collect(Collectors.toList());
     }
 
+    @Override
     public List<AccountSummary> getAccountSummaries() {
         return accountRepository.findAllAccountSummaries();
     }
 
     @Override
-    public void deposit(String accountNumber, Double amount, String note, String idempotencyKey) {
+    public List<TransactionResponse> getTransactionResponses(String account) {
+        return getStatement(account).stream()
+                .map(transaction -> new TransactionResponse(
+                        transaction.getId(),
+                        transaction.getAccountNumber(),
+                        transaction.getSourceAccountNumber(),
+                        transaction.getDestinationAccountNumber(),
+                        transaction.getAmount(),
+                        transaction.getTimestamp(),
+                        transaction.getNote(),
+                        transaction.getType().name(),
+                        transaction.getStatus()
+                ))
+                .toList();
+    }
+
+    @Override
+    public List<FailureReasonSummary> getFailedTransactionSummary() {
+        try (Connection connection = DBConnection.getConnection()) {
+            return failedTransactionRepository.findFailureReasonSummary(connection);
+        } catch (SQLException e) {
+            logger.error("Unable to retrieve failed transaction summary", e);
+            throw new RuntimeException("Unable to retrieve failed transaction summary", e);
+        }
+    }
+
+    @Override
+    public void deposit(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
         BigDecimal value = validateAmount(amount);
         String transactionId = UUID.randomUUID().toString();
         logger.info("Deposit operation started. Account: {}, Amount: {}", accountNumber, value);
@@ -125,7 +157,7 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
-    public void withdraw(String accountNumber, Double amount, String note, String idempotencyKey) {
+    public void withdraw(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
         BigDecimal value = validateAmount(amount);
         String transactionId = UUID.randomUUID().toString();
         logger.info("Withdrawal operation started. Account: {}, Amount: {}", accountNumber, value);
@@ -166,7 +198,7 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
-    public void transfer(String fromAccount, String toAccount, Double amount, String note, String idempotencyKey) {
+    public void transfer(String fromAccount, String toAccount, BigDecimal amount, String note, String idempotencyKey) {
         if (fromAccount == null || toAccount == null || fromAccount.equals(toAccount)) {
             throw new ValidationException("Source and destination accounts should not be same.");
         }
@@ -224,22 +256,6 @@ public class BankServiceImpl implements BankService {
     @Override
     public List<Transaction> getStatement(String account) {
         return transactionRepository.findByAccount(account);
-    }
-
-    public List<TransactionResponse> getTransactionResponses(String account) {
-        return getStatement(account).stream()
-                .map(transaction -> new TransactionResponse(
-                        transaction.getId(),
-                        transaction.getAccountNumber(),
-                        transaction.getSourceAccountNumber(),
-                        transaction.getDestinationAccountNumber(),
-                        transaction.getAmount(),
-                        transaction.getTimestamp(),
-                        transaction.getNote(),
-                        transaction.getType().name(),
-                        transaction.getStatus()
-                ))
-                .toList();
     }
 
     @Override
@@ -366,15 +382,5 @@ public class BankServiceImpl implements BankService {
     private String getAccountNumber() {
         int size = accountRepository.findAll().size() + 1;
         return String.format("AC%06d", size);
-    }
-
-    @Override
-    public List<FailureReasonSummary> getFailedTransactionSummary() {
-        try (Connection connection = DBConnection.getConnection()) {
-            return failedTransactionRepository.findFailureReasonSummary(connection);
-        } catch (SQLException e) {
-            logger.error("Unable to retrieve failed transaction summary", e);
-            throw new RuntimeException("Unable to retrieve failed transaction summary", e);
-        }
     }
 }

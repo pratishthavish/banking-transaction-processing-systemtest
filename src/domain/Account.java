@@ -22,14 +22,6 @@ public class Account {
         this.status = status;
     }
 
-    public Account(String accountNo, String customerId, double balance, String accountType) {
-        this(accountNo, customerId, BigDecimal.valueOf(balance), accountType);
-    }
-
-    public Account(String accountNo, String customerId, double balance, String accountType, String status) {
-        this(accountNo, customerId, BigDecimal.valueOf(balance), accountType, status);
-    }
-
     public String getAccountNo() {
         return accountNo;
     }
@@ -59,7 +51,6 @@ public class Account {
     }
 
     public void setAccountType(String accountType) {
-
         this.accountType = accountType;
     }
 
@@ -68,7 +59,6 @@ public class Account {
     }
 
     public void setStatus(String status) {
-
         this.status = status;
     }
 }
