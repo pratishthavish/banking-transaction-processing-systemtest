@@ -3,7 +3,6 @@ package repository;
 
 import domain.Account;
 import util.DBConnection;
-
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -32,8 +31,7 @@ public class AccountRepository {
 
             statement.setString(1, account.getAccountNo());
             statement.setString(2, account.getCustomerId());
-            statement.setBigDecimal(3,
-                    BigDecimal.valueOf(account.getBalance()));
+            statement.setBigDecimal(3, account.getBalance());
             statement.setString(4, account.getAccountType());
 
             statement.executeUpdate();
@@ -179,7 +177,7 @@ public class AccountRepository {
         return new Account(
                 resultSet.getString("account_no"),
                 resultSet.getString("customer_id"),
-                resultSet.getBigDecimal("balance").doubleValue(),
+                resultSet.getBigDecimal("balance"),
                 resultSet.getString("account_type"),
                 resultSet.getString("status")
         );
@@ -203,7 +201,7 @@ public class AccountRepository {
                         resultSet.getString("email"),
                         resultSet.getString("account_no"),
                         resultSet.getString("account_type"),
-                        resultSet.getBigDecimal("balance").doubleValue(),
+                        resultSet.getBigDecimal("balance"),
                         resultSet.getString("status")
                 ));
             }

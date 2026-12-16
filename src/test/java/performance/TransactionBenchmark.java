@@ -8,14 +8,14 @@ import repository.CustomerRepository;
 import service.BankService;
 import service.impl.BankServiceImpl;
 import util.DBConnection;
-
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.*;
 
 public class TransactionBenchmark {
     private static final int TRANSACTIONS = 50_000;
     private static final int[] WORKERS = {1, 5, 10, 20};
-    private static final double AMOUNT = 1.0;
+    private static final double AMOUNT = 1.00;
 
     public static void main(String[] args) throws Exception {
         ch.qos.logback.classic.Logger bankLogger =
@@ -32,11 +32,15 @@ public class TransactionBenchmark {
 
             for (int workers : WORKERS) {
                 List<String> accounts = new ArrayList<>();
+
                 for (int w = 0; w < workers; w++) {
                     String customerId = UUID.randomUUID().toString();
                     customerRepository.save(new Customer(customerId, "Benchmark Customer",
                             "benchmark" + customerId + "@example.com"));
-                    String accountNumber = "BM" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+
+                    String accountNumber = "BM" + UUID.randomUUID().toString()
+                            .replace("-", "").substring(0, 12);
+
                     accountRepository.save(new Account(accountNumber, customerId, 0.0, "SAVINGS"));
                     accounts.add(accountNumber);
                 }
@@ -46,6 +50,7 @@ public class TransactionBenchmark {
                 CountDownLatch ready = new CountDownLatch(workers);
                 CountDownLatch start = new CountDownLatch(1);
                 List<Future<long[]>> futures = new ArrayList<>();
+
                 int transactionsPerWorker = TRANSACTIONS / workers;
                 int remainder = TRANSACTIONS % workers;
 
@@ -60,24 +65,31 @@ public class TransactionBenchmark {
                         futures.add(executor.submit(() -> {
                             ready.countDown();
                             start.await();
+
                             long workerLatency = 0;
                             long workerCompleted = 0;
 
                             for (int i = 0; i < taskCount; i++) {
                                 String key = UUID.randomUUID().toString();
                                 long operationStart = System.nanoTime();
-                                bankService.deposit(accountNumber, AMOUNT, "Performance benchmark", key);
+
+                                bankService.deposit(accountNumber, AMOUNT,
+                                        "Performance benchmark", key);
+
                                 workerLatency += System.nanoTime() - operationStart;
                                 workerCompleted++;
                             }
+
                             return new long[]{workerLatency, workerCompleted};
                         }));
                     }
 
                     ready.await();
-                    monitor.scheduleAtFixedRate(DBConnection::printPoolStats, 0, 1, TimeUnit.SECONDS);
+                    monitor.scheduleAtFixedRate(DBConnection::printPoolStats,
+                            0, 1, TimeUnit.SECONDS);
                     start.countDown();
                     executor.shutdown();
+
                     long totalLatency = 0;
                     long completed = 0;
 
@@ -96,46 +108,63 @@ public class TransactionBenchmark {
                     double seconds = totalTime / 1_000_000_000.0;
                     double averageLatencyMs = totalLatency / 1_000_000.0 / completed;
                     double throughput = completed / seconds;
-                    double totalBalance = 0;
-                    double expectedBalance = 0;
+
+                    BigDecimal totalBalance = BigDecimal.ZERO;
+                    BigDecimal expectedBalance = BigDecimal.ZERO;
 
                     for (int i = 0; i < accounts.size(); i++) {
-                        int expectedTransactions = transactionsPerWorker + (i < remainder ? 1 : 0);
-                        double expectedAccountBalance = expectedTransactions * AMOUNT;
-                        double actualBalance = accountRepository.findByNumber(accounts.get(i))
+                        int expectedTransactions = transactionsPerWorker
+                                + (i < remainder ? 1 : 0);
+
+                        BigDecimal expectedAccountBalance =
+                                BigDecimal.valueOf(AMOUNT)
+                                        .multiply(BigDecimal.valueOf(expectedTransactions));
+
+                        BigDecimal actualBalance = accountRepository
+                                .findByNumber(accounts.get(i))
                                 .orElseThrow().getBalance();
 
-                        if (Math.abs(actualBalance - expectedAccountBalance) > 0.01) {
-                            throw new IllegalStateException("Balance verification failed for account "
-                                    + accounts.get(i) + ". Expected: " + expectedAccountBalance
-                                    + ", Actual: " + actualBalance);
+                        if (actualBalance.compareTo(expectedAccountBalance) != 0) {
+                            throw new IllegalStateException(
+                                    "Balance verification failed for account "
+                                            + accounts.get(i)
+                                            + ". Expected: " + expectedAccountBalance
+                                            + ", Actual: " + actualBalance);
                         }
 
-                        totalBalance += actualBalance;
-                        expectedBalance += expectedAccountBalance;
+                        totalBalance = totalBalance.add(actualBalance);
+                        expectedBalance = expectedBalance.add(expectedAccountBalance);
                     }
 
                     System.out.printf(
-                            "Workers: %d | Completed: %d | Time: %.2f sec | Average latency: %.3f ms | Throughput: %.2f tx/sec | Total balance: %.2f%n",
-                            workers, completed, seconds, averageLatencyMs, throughput, totalBalance
+                            "Workers: %d | Completed: %d | Time: %.2f sec | Average latency: %.3f ms | Throughput: %.2f tx/sec | Total balance: %s%n",
+                            workers, completed, seconds, averageLatencyMs,
+                            throughput, totalBalance.toPlainString()
                     );
 
-                    if (completed != TRANSACTIONS || Math.abs(totalBalance - expectedBalance) > 0.01) {
-                        throw new IllegalStateException("Benchmark integrity check failed for " + workers + " workers");
+                    if (completed != TRANSACTIONS
+                            || totalBalance.compareTo(expectedBalance) != 0) {
+                        throw new IllegalStateException(
+                                "Benchmark integrity check failed for " + workers + " workers");
                     }
+
                 } finally {
-                monitor.shutdownNow();
-                monitor.awaitTermination(5, TimeUnit.SECONDS);
-                if (!executor.isTerminated()) {
-                    executor.shutdownNow();
-                    if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
-                        throw new IllegalStateException("Benchmark executor did not terminate");
+                    monitor.shutdownNow();
+                    monitor.awaitTermination(5, TimeUnit.SECONDS);
+
+                    if (!executor.isTerminated()) {
+                        executor.shutdownNow();
+
+                        if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                            throw new IllegalStateException(
+                                    "Benchmark executor did not terminate");
+                        }
                     }
                 }
             }
-            }
 
             System.out.println("\nAll benchmark runs completed successfully.");
+
         } finally {
             DBConnection.closePool();
         }

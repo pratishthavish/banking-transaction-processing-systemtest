@@ -6,7 +6,7 @@ import domain.Customer;
 import repository.AccountRepository;
 import repository.CustomerRepository;
 import service.impl.BankServiceImpl;
-
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -102,27 +102,22 @@ public class PerformanceBenchmark {
 
             double averageLatency = totalLatency.get() / 1_000_000.0 / completed;
             double throughput = completed / executionTime;
-            double totalFinalBalance = 0;
-
             for (String accountNumber : accountNumbers) {
-                double balance = accountRepository.findByNumber(accountNumber)
+                BigDecimal balance = accountRepository.findByNumber(accountNumber)
                         .orElseThrow().getBalance();
 
-                if (Math.abs(balance) > 0.01) {
+                if (balance.abs().compareTo(new BigDecimal("0.01")) > 0) {
                     throw new RuntimeException("Account balance verification failed: "
                             + accountNumber + ", balance: " + balance);
                 }
-
-                totalFinalBalance += balance;
             }
 
             System.out.println("Successful transactions: " + completed);
             System.out.println("Failed transactions: 0");
-            System.out.println("Final combined balance: Rs. " + totalFinalBalance);
-            System.out.printf("Execution time: %.2f seconds%n", executionTime);
-            System.out.printf("Average latency: %.3f ms%n", averageLatency);
-            System.out.printf("Throughput: %.2f transactions/sec%n", throughput);
-
+            System.out.println("Total execution time: " + executionTime + " seconds");
+            System.out.println("Average latency: " + averageLatency + " ms");
+            System.out.println("Throughput: " + throughput + " transactions/second");
+            System.out.println("All account balances verified successfully.");
         } finally {
             if (!executor.isTerminated()) executor.shutdownNow();
         }

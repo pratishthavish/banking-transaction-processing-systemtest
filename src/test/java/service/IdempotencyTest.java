@@ -7,6 +7,7 @@ import repository.AccountRepository;
 import repository.CustomerRepository;
 import service.impl.BankServiceImpl;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,8 +40,8 @@ class IdempotencyTest {
         String idempotencyKey = UUID.randomUUID().toString();
         bankService.deposit(accountNumber,500.0,"Idempotency Test Deposit",idempotencyKey);
         bankService.deposit(accountNumber,500.0,"Idempotency Test Deposit",idempotencyKey);
-        double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-        assertEquals(1500.0, finalBalance, 0.01, "Duplicate deposit should not increase the balance twice");
+        BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+        assertEquals(0, finalBalance.compareTo(new BigDecimal("1500.00")), "Duplicate deposit should not increase the balance twice");
     }
 
     @Test
@@ -61,8 +62,8 @@ class IdempotencyTest {
         String idempotencyKey = UUID.randomUUID().toString();
         bankService.deposit(accountNumber,500.0,"Idempotency Test Deposit",idempotencyKey);
         assertThrows(RuntimeException.class,() -> bankService.deposit(accountNumber,700.0,"Idempotency Test Deposit",idempotencyKey));
-        double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-        assertEquals(1500.0, finalBalance,0.01,"A different request using the same key must not change the balance");
+        BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+        assertEquals(0, finalBalance.compareTo(new BigDecimal("1500.00")), "A different request using the same key must not change the balance");
     }
 
     @Test
@@ -103,8 +104,8 @@ class IdempotencyTest {
             for (Future<?> result : results) {
                 result.get();
             }
-            double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-            assertEquals(1500.0,finalBalance,0.01,"Concurrent duplicate deposits should be processed only once");
+            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+            assertEquals(0, finalBalance.compareTo(new BigDecimal("1500.00")), "Concurrent duplicate deposits should be processed only once");
         } finally {
             executor.shutdownNow();
         }
@@ -129,8 +130,8 @@ class IdempotencyTest {
 
         bankService.deposit(accountNumber, 1000.0, "Adding funds", UUID.randomUUID().toString());
         bankService.withdraw(accountNumber, 1000.0, "Retry Test Withdrawal", UUID.randomUUID().toString());
-        double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-        assertEquals(500.0, finalBalance, 0.01, "Withdrawal should succeed when retried with a new idempotency key");
+        BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+        assertEquals(0, finalBalance.compareTo(new BigDecimal("500.00")), "Withdrawal should succeed when retried with a new idempotency key");
     }
 
     @Test
@@ -151,9 +152,8 @@ class IdempotencyTest {
         assertThrows(RuntimeException.class,
                 () -> bankService.withdraw(accountNumber, 1000.0, "Failure Audit Test", idempotencyKey));
 
-        double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-        assertEquals(500.0, finalBalance, 0.01, "Rejected withdrawal must not change the balance");
-
+        BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+        assertEquals(0, finalBalance.compareTo(new BigDecimal("500.00")), "Rejected withdrawal must not change the balance");
         String transactionId;
         String status;
 
@@ -226,9 +226,8 @@ class IdempotencyTest {
             assertThrows(RuntimeException.class,
                     () -> bankService.withdraw(accountNumber, 500.0, "Database Failure Test", idempotencyKey));
 
-            double finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
-            assertEquals(1000.0, finalBalance, 0.01, "Failed withdrawal must roll back the balance update");
-
+            BigDecimal finalBalance = accountRepository.findByNumber(accountNumber).orElseThrow().getBalance();
+            assertEquals(0, finalBalance.compareTo(new BigDecimal("1000.00")), "Failed withdrawal must roll back the balance update");
             String transactionId;
 
             try (Connection connection = DBConnection.getConnection();

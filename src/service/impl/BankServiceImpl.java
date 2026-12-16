@@ -1,4 +1,6 @@
+
 package service.impl;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import domain.Account;
@@ -14,7 +16,6 @@ import repository.TransactionRepository;
 import service.BankService;
 import util.DBConnection;
 import util.Validation;
-
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -26,13 +27,15 @@ import repository.TransactionAuditRepository;
 import dto.AccountSummary;
 import dto.TransactionResponse;
 import dto.FailureReasonSummary;
+
 public class BankServiceImpl implements BankService {
-    private static final Logger logger=LoggerFactory.getLogger(BankServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(BankServiceImpl.class);
     private final AccountRepository accountRepository = new AccountRepository();
     private final TransactionRepository transactionRepository = new TransactionRepository();
     private final CustomerRepository customerRepository = new CustomerRepository();
     private final FailedTransactionRepository failedTransactionRepository = new FailedTransactionRepository();
     private final TransactionAuditRepository transactionAuditRepository = new TransactionAuditRepository();
+
     private final Validation<String> validateName = name -> {
         if (name == null || name.isBlank()) {
             throw new ValidationException("Name is required");
@@ -46,47 +49,40 @@ public class BankServiceImpl implements BankService {
     };
 
     private final Validation<String> validateType = type -> {
-        if (type == null ||!(type.equalsIgnoreCase("SAVINGS") || type.equalsIgnoreCase("CURRENT"))) {
+        if (type == null || !(type.equalsIgnoreCase("SAVINGS") || type.equalsIgnoreCase("CURRENT"))) {
             throw new ValidationException("Account Type must be SAVINGS or CURRENT");
         }
     };
 
     private BigDecimal validateAmount(Double amount) {
-
         if (amount == null || !Double.isFinite(amount) || amount <= 0) {
             throw new ValidationException("Amount must be greater than zero");
         }
-
         return BigDecimal.valueOf(amount).setScale(2);
     }
 
     @Override
     public String openAccount(String name, String email, String accountType) {
-
         validateName.validate(name);
         validateEmail.validate(email);
         validateType.validate(accountType);
-
         String customerId = UUID.randomUUID().toString();
         Customer customer = new Customer(customerId, name, email);
-
         customerRepository.save(customer);
-
         String accountNumber = getAccountNumber();
-
         Account account = new Account(accountNumber, customerId, 0.0, accountType.toUpperCase());
         accountRepository.save(account);
-
         logger.info("New bank account is created successfully.\nAccount: {}, Customer: {}", accountNumber, name);
         return accountNumber;
     }
 
     @Override
     public List<Account> listAccounts() {
-
-        return accountRepository.findAll().stream().sorted(Comparator.comparing(Account::getAccountNo))
+        return accountRepository.findAll().stream()
+                .sorted(Comparator.comparing(Account::getAccountNo))
                 .collect(Collectors.toList());
     }
+
     public List<AccountSummary> getAccountSummaries() {
         return accountRepository.findAllAccountSummaries();
     }
@@ -103,7 +99,7 @@ public class BankServiceImpl implements BankService {
 
             Account account = getLockedAccount(connection, accountNumber);
             validateActiveAccount(account);
-            BigDecimal newBalance = BigDecimal.valueOf(account.getBalance()).add(value);
+            BigDecimal newBalance = account.getBalance().add(value);
             accountRepository.updateBalance(connection, accountNumber, newBalance);
 
             Transaction transaction = createTransaction(transactionId, null, accountNumber, value, note, Type.DEPOSIT, idempotencyKey, "SUCCESS");
@@ -140,7 +136,7 @@ public class BankServiceImpl implements BankService {
 
             Account account = getLockedAccount(connection, accountNumber);
             validateActiveAccount(account);
-            BigDecimal currentBalance = BigDecimal.valueOf(account.getBalance());
+            BigDecimal currentBalance = account.getBalance();
 
             if (currentBalance.compareTo(value) < 0) throw new InsufficientFundException("Insufficient balance");
 
@@ -195,10 +191,10 @@ public class BankServiceImpl implements BankService {
             validateActiveAccount(source);
             validateActiveAccount(destination);
 
-            BigDecimal sourceBalance = BigDecimal.valueOf(source.getBalance());
+            BigDecimal sourceBalance = source.getBalance();
             if (sourceBalance.compareTo(value) < 0) throw new InsufficientFundException("Insufficient balance");
 
-            BigDecimal destinationBalance = BigDecimal.valueOf(destination.getBalance());
+            BigDecimal destinationBalance = destination.getBalance();
             accountRepository.updateBalance(connection, fromAccount, sourceBalance.subtract(value));
             accountRepository.updateBalance(connection, toAccount, destinationBalance.add(value));
 
@@ -248,48 +244,54 @@ public class BankServiceImpl implements BankService {
 
     @Override
     public List<Account> searchAccountByCustomerName(String query) {
-
         String search = query == null ? "" : query.toLowerCase();
 
-        return customerRepository.findAll().stream().filter(customer -> customer.getName().toLowerCase().contains(search))
+        return customerRepository.findAll().stream()
+                .filter(customer -> customer.getName().toLowerCase().contains(search))
                 .flatMap(customer -> accountRepository.findByCustomerId(customer.getId()).stream())
-                .sorted(Comparator.comparing(Account::getAccountNo)).collect(Collectors.toList());
+                .sorted(Comparator.comparing(Account::getAccountNo))
+                .collect(Collectors.toList());
     }
 
     private Account getLockedAccount(Connection connection, String accountNumber) throws SQLException {
-        Optional<Account>account=accountRepository.findByNumberForUpdate(connection,accountNumber);
-        if(account.isEmpty()){
-            logger.warn("Failed to find account: {}",accountNumber);
-            throw new AccountNotFoundException("Account not found: "+accountNumber);
+        Optional<Account> account = accountRepository.findByNumberForUpdate(connection, accountNumber);
+        if (account.isEmpty()) {
+            logger.warn("Failed to find account: {}", accountNumber);
+            throw new AccountNotFoundException("Account not found: " + accountNumber);
         }
         return account.get();
     }
 
     private void validateActiveAccount(Account account) {
-
         if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
             throw new ValidationException("Account is not active");
         }
     }
 
-    private Transaction checkIdempotency(Connection connection, String idempotencyKey, String sourceAccount, String destinationAccount, BigDecimal amount, String note,Type type) throws SQLException {
+    private Transaction checkIdempotency(Connection connection, String idempotencyKey, String sourceAccount, String destinationAccount, BigDecimal amount, String note, Type type) throws SQLException {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new ValidationException("Idempotency key is required");
         }
+
         transactionRepository.lockIdempotencyKey(connection, idempotencyKey);
         Transaction existing = transactionRepository.findByIdempotencyKey(connection, idempotencyKey);
+
         if (existing == null) {
             return null;
         }
+
         boolean sameRequest = existing.getType() == type
-                        && Objects.equals(existing.getSourceAccountNumber(), sourceAccount)
-                        && Objects.equals(existing.getDestinationAccountNumber(), destinationAccount)
-                        && existing.getAmount().compareTo(amount) == 0
-                        && Objects.equals(existing.getNote(), note);
+                && Objects.equals(existing.getSourceAccountNumber(), sourceAccount)
+                && Objects.equals(existing.getDestinationAccountNumber(), destinationAccount)
+                && existing.getAmount().compareTo(amount) == 0
+                && Objects.equals(existing.getNote(), note);
+
         if (!sameRequest) {
             throw new ValidationException("Idempotency key has already been used for a different request");
         }
+
         logger.info("Existing transaction found. ID: {}, Status: {}", existing.getId(), existing.getStatus());
+
         switch (existing.getStatus()) {
             case "SUCCESS":
                 logger.info("Returning original successful transaction: {}", existing.getId());
@@ -298,16 +300,13 @@ public class BankServiceImpl implements BankService {
                 throw new ValidationException("This request was previously rejected. Original transaction ID: " + existing.getId());
             case "FAILED":
                 throw new ValidationException("This request previously failed. Original transaction ID: " + existing.getId());
-
             default:
                 throw new ValidationException("Unknown transaction status");
         }
     }
 
-
-
     private Transaction createTransaction(String transactionId, String sourceAccount, String destinationAccount, BigDecimal amount, String note, Type type, String idempotencyKey, String status) {
-        String accountNumber = sourceAccount != null? sourceAccount : destinationAccount;
+        String accountNumber = sourceAccount != null ? sourceAccount : destinationAccount;
         return new Transaction(transactionId, idempotencyKey, accountNumber, sourceAccount, destinationAccount, amount, LocalDateTime.now(), note, type, status);
     }
 
@@ -345,7 +344,6 @@ public class BankServiceImpl implements BankService {
                 transactionAuditRepository.save(connection, transaction.getId(), outcome, reason);
                 connection.commit();
                 logger.info("Transaction outcome recorded. ID: {}, Status: {}", transaction.getId(), outcome);
-
             } catch (Exception e) {
                 connection.rollback();
                 throw e;
@@ -355,19 +353,18 @@ public class BankServiceImpl implements BankService {
         }
     }
 
-
     @FunctionalInterface
     private interface SqlOperation {
         void execute(Connection connection) throws Exception;
     }
+
     @FunctionalInterface
     private interface FailureHandler {
         void handle(Exception exception);
     }
+
     private String getAccountNumber() {
-
         int size = accountRepository.findAll().size() + 1;
-
         return String.format("AC%06d", size);
     }
 
