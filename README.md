@@ -1,48 +1,57 @@
 # Banking Transaction Processing System
 
-A multi-threaded banking transaction processing system built using **Java 21, JDBC, PostgreSQL, and Maven**. The application supports secure banking operations, concurrent transaction processing, idempotency, transaction auditing, and performance benchmarking.
+A multi-threaded banking transaction processing system built using **Java 21, JDBC, PostgreSQL, and Maven**. The application supports secure banking operations, concurrent transaction processing, idempotency, transaction auditing, failure tracking, and performance benchmarking.
 
 ## Features
 
 ### Core Banking Operations
 - Deposit, withdrawal, and fund transfer.
-- Account and customer management.
+- Customer account access and transaction statements.
 - Balance validation and insufficient-funds protection.
 - Transaction status tracking: `SUCCESS`, `FAILED`, and `REJECTED`.
-- Transaction history and account statements.
+- Transaction history.
 
 ### Concurrency and Transaction Integrity
 - Multi-threaded transaction processing.
 - Database row-level locking using `SELECT FOR UPDATE`.
 - Consistent account locking order during transfers.
-- Transaction boundaries with commit and rollback.
+- Database transaction boundaries with commit and rollback.
 - Idempotency keys to prevent duplicate financial operations.
 - Database constraints to maintain data integrity.
+- Protection against negative account balances.
 
 ### Authentication and Security
 - Password hashing using PBKDF2.
 - Admin and customer authentication.
-- Session management and logout handling.
+- Admin and customer session management.
+- Session logout and expiration handling.
 - HTTP-only session cookies.
 - Login attempt protection.
 
 ### Database and Reporting
 - PostgreSQL integration using JDBC.
-- HikariCP connection pooling.
+- HikariCP database connection pooling.
 - Transaction auditing and failure tracking.
 - SQL reports for:
   - Top 10 accounts by transaction volume.
   - Failed and rejected transactions grouped by reason.
   - Daily transaction amounts by type.
   - Accounts exceeding a specified transaction count.
-  - Complete customer transaction history.
+  - Customer transaction history.
+
+### Web Interface
+- Admin login and dashboard.
+- Admin transaction reports.
+- Customer login and dashboard.
+- Customer account overview and statements.
+- Deposit, withdrawal, and fund transfer pages.
 
 ### Performance Testing
 - Benchmarking with 50,000 transactions per worker configuration.
 - Worker configurations: 1, 5, 10, and 20.
 - Throughput and execution-time measurements.
 - Average transaction latency measurement.
-- Connection pool monitoring.
+- HikariCP connection pooling.
 
 ## Technology Stack
 
@@ -52,45 +61,128 @@ A multi-threaded banking transaction processing system built using **Java 21, JD
 | Maven | Build and dependency management |
 | PostgreSQL | Relational database |
 | JDBC | Database connectivity |
-| HikariCP | Connection pooling |
-| JUnit 5 | Automated testing |
-| SLF4J + Logback | Application logging |
+| HikariCP 6.3.3 | Connection pooling |
+| JUnit 5.11.4 | Automated testing |
+| SLF4J 2.0.17 | Logging API |
+| Logback 1.5.18 | Logging implementation |
+| Jackson 2.18.3 | JSON processing |
 | HTML, CSS, JavaScript | Web interface |
 
 ## Project Structure
 
 ```text
 banking-transaction-processing-system/
-│
+|
 ├── database/
-│   ├── schema.sql
-│   ├── seed.sql
+│   ├── performance_analysis.md
 │   ├── reports.sql
-│   └── performance_analysis.md
-│
+│   ├── schema.sql
+│   └── seed.sql
+|
 ├── logs/
-│
+│   ├── banking.log
+│   └── archived log files
+|
 ├── src/
 │   ├── app/
+│   │   ├── CreateAdmin.java
+│   │   ├── DBConnectionTest.java
+│   │   ├── Main.java
+│   │   ├── PerformanceBenchmark.java
+│   │   └── ServerMain.java
+│   │
 │   ├── auth/
+│   │   ├── AdminSessionManager.java
+│   │   ├── AuthRepository.java
+│   │   ├── AuthService.java
+│   │   ├── CustomerPinRepository.java
+│   │   ├── CustomerPinService.java
+│   │   ├── CustomerSessionManager.java
+│   │   ├── PasswordUtil.java
+│   │   └── UserCredentials.java
+│   │
 │   ├── controller/
+│   │   └── AuthController.java
+│   │
 │   ├── domain/
+│   │   ├── Account.java
+│   │   ├── Customer.java
+│   │   ├── Transaction.java
+│   │   └── Type.java
+│   │
 │   ├── dto/
+│   │   ├── AccountSummary.java
+│   │   ├── FailureReasonSummary.java
+│   │   └── TransactionResponse.java
+│   │
 │   ├── exceptions/
+│   │   ├── AccountNotFoundException.java
+│   │   ├── InsufficientFundException.java
+│   │   └── ValidationException.java
+│   │
 │   ├── repository/
+│   │   ├── AccountRepository.java
+│   │   ├── AdminDashboardRepository.java
+│   │   ├── AdminReportsRepository.java
+│   │   ├── CustomerRepository.java
+│   │   ├── FailedTransactionRepository.java
+│   │   ├── TransactionAuditRepository.java
+│   │   └── TransactionRepository.java
+│   │
 │   ├── server/
+│   │   └── BankingHttpServer.java
+│   │
 │   ├── service/
+│   │   ├── AdminDashboardService.java
+│   │   ├── AdminReportsService.java
+│   │   ├── BankService.java
+│   │   └── impl/
+│   │       └── BankServiceImpl.java
+│   │
 │   ├── util/
+│   │   ├── DBConnection.java
+│   │   └── Validation.java
+│   │
 │   ├── main/
 │   │   └── resources/
 │   │       ├── logback.xml
 │   │       └── static/
+│   │           ├── index.html
+│   │           ├── admin/
+│   │           │   ├── dashboard.html
+│   │           │   ├── dashboard.js
+│   │           │   ├── login.html
+│   │           │   └── reports.html
+│   │           ├── css/
+│   │           │   ├── admin.css
+│   │           │   ├── customer.css
+│   │           │   └── style.css
+│   │           ├── customer/
+│   │           │   ├── accounts.html
+│   │           │   ├── dashboard.html
+│   │           │   ├── deposit.html
+│   │           │   ├── login.html
+│   │           │   ├── statement.html
+│   │           │   ├── transfer.html
+│   │           │   └── withdraw.html
+│   │           └── js/
+│   │               ├── common.js
+│   │               ├── customer-transactions.js
+│   │               ├── customer.js
+│   │               └── reports.js
+│   │
 │   └── test/
 │       └── java/
 │           ├── auth/
+│           │   ├── AdminSessionManagerTest.java
+│           │   └── AuthServiceTest.java
 │           ├── performance/
+│           │   └── TransactionBenchmark.java
 │           └── service/
+│               ├── ConcurrencyTest.java
+│               └── IdempotencyTest.java
 │
+├── .gitignore
 ├── pom.xml
 └── README.md
 ```
@@ -121,7 +213,7 @@ database/schema.sql
 database/seed.sql
 ```
 
-5. Verify that the tables and sample data have been created.
+5. Verify that the database tables and sample data have been created.
 
 The SQL reporting queries are available in `database/reports.sql`.
 
@@ -129,7 +221,7 @@ The SQL reporting queries are available in `database/reports.sql`.
 
 The application connects to PostgreSQL using JDBC and manages database connections through HikariCP.
 
-The default database configuration is:
+Default database configuration:
 
 | Setting | Value |
 |---|---|
@@ -138,30 +230,21 @@ The default database configuration is:
 | Username | `postgres` |
 | Password | Read from `DB_PASSWORD` |
 
-The database password is supplied through an environment variable rather than being hardcoded in the source code.
+The database password is supplied through an environment variable instead of being hardcoded in the source code.
 
-For Windows PowerShell, set the required variable:
+For Windows PowerShell, set the required environment variable:
 
 ```powershell
 $env:DB_PASSWORD="your_postgresql_password"
 ```
 
-Optional connection pool settings:
-
-```powershell
-$env:DB_POOL_SIZE="20"
-$env:DB_MIN_IDLE="2"
-```
-
-If these optional variables are not set, the application uses the default values shown above.
-
-Make sure the environment variables are set in the same terminal session used to run the application.
+Make sure the environment variable is set in the same terminal session used to run the application.
 
 If your PostgreSQL database name, username, or port differs from the defaults, update the corresponding configuration in `src/util/DBConnection.java`.
 
 ## Build and Run
 
-Clone the repository:
+### Clone the Repository
 
 ```bash
 git clone https://github.com/pratishthavish/banking-transaction-processing-systemtest.git
@@ -173,17 +256,21 @@ Navigate to the project directory:
 cd banking-transaction-processing-systemtest
 ```
 
-Build the project and run the automated tests:
+### Compile and Run Tests
 
 ```bash
 mvn clean test
 ```
 
-Start the banking application:
+### Start the Banking Application
+
+First, configure `DB_PASSWORD` as described above. Then run:
 
 ```bash
 mvn exec:java
 ```
+
+The application starts using the `app.ServerMain` entry point.
 
 ### Access the Application
 
@@ -199,28 +286,28 @@ Check server availability using the health endpoint:
 http://localhost:8080/api/health
 ```
 
-### Optional Demo PIN Configuration
+### Create an Admin User
 
-For initial PIN setup of the demo customer accounts, set these environment variables before starting the server:
+The project includes an admin creation utility:
 
-```powershell
-$env:RAHUL_INITIAL_PIN="1234"
-$env:PRIYA_INITIAL_PIN="5678"
+```bash
+mvn exec:java@create-admin
 ```
 
-Each PIN must contain exactly four digits. If these variables are not configured, initial PIN setup is skipped.
-
-The example PINs above are for local demonstration only. Use your own test values.
+Follow the prompts provided by the utility.
 
 ## Automated Tests
 
-The project includes:
+The project includes the following test classes:
 
-- `AuthServiceTest` – authentication-related tests.
-- `ConcurrencyTest` – concurrent withdrawal and balance integrity tests.
-- `IdempotencyTest` – duplicate transaction prevention tests.
+| Test Class | Purpose |
+|---|---|
+| `AuthServiceTest` | Authentication-related tests |
+| `AdminSessionManagerTest` | Admin session management tests |
+| `ConcurrencyTest` | Concurrent transaction and balance integrity tests |
+| `IdempotencyTest` | Duplicate transaction prevention tests |
 
-Run all tests using:
+Run all automated tests:
 
 ```bash
 mvn clean test
@@ -228,9 +315,9 @@ mvn clean test
 
 ## Performance Benchmark
 
-The benchmark processes 50,000 transactions for each worker configuration.
+The Java benchmark processes 50,000 transactions for each worker configuration.
 
-Run it using:
+Run the benchmark:
 
 ```bash
 mvn test-compile exec:java@benchmark
@@ -242,45 +329,68 @@ Worker configurations:
 1, 5, 10, 20
 ```
 
-The benchmark measures execution time, average latency, throughput, and final account balances.
+The benchmark measures execution time, average transaction latency, throughput, and final account balances.
 
 ### Benchmark Results
 
-The following results were recorded across two runs using a connection pool size of 20.
+The following results were recorded using Java, PostgreSQL, JDBC, and HikariCP.
 
-| Workers | Run 1 (TPS) | Run 2 (TPS) | Average TPS |
-|---:|---:|---:|---:|
-| 1 | 833.99 | 897.53 | 865.76 |
-| 5 | 1,140.99 | 1,346.06 | 1,243.53 |
-| 10 | 1,544.09 | 1,804.27 | 1,674.18 |
-| 20 | 1,812.78 | 1,609.56 | 1,711.17 |
+| Worker Threads | Completed Transactions | Execution Time | Average Latency | Throughput |
+|---:|---:|---:|---:|---:|
+| 1 | 50,000 | 104.93 sec | 2.092 ms | 476.50 tx/sec |
+| 5 | 50,000 | 24.63 sec | 2.447 ms | 2,030.04 tx/sec |
+| 10 | 50,000 | 17.03 sec | 3.330 ms | 2,936.06 tx/sec |
+| 20 | 50,000 | 18.71 sec | 7.182 ms | 2,672.61 tx/sec |
 
 **Performance observations:**
-- Throughput increased as the worker count increased from 1 to 10.
-- Increasing workers from 10 to 20 provided a smaller average throughput improvement.
-- Higher worker counts also increased average transaction latency.
-- Database and connection pool contention may contribute to the reduced performance gains at higher concurrency.
 
-Each worker configuration uses separate accounts, so these results measure concurrent transaction throughput rather than heavy contention on a single account.
+- All four configurations completed 50,000 transactions successfully.
+- The highest throughput was achieved with 10 worker threads at 2,936.06 transactions per second.
+- Increasing workers from 1 to 10 significantly improved throughput.
+- Throughput decreased at 20 workers, indicating additional concurrency and database contention overhead.
+- Average latency increased with higher worker counts.
+- The final account balance was ₹50,000.00 for every configuration, confirming transaction balance integrity.
 
-All benchmark configurations completed with the expected final account balances.
+In this test environment, 10 worker threads provided the best measured throughput. Increasing concurrency beyond this point did not improve performance.
 
-Performance results and SQL query analysis are also documented in:
-
-```text
-database/performance_analysis.md
-```
-
-Run the benchmark against a separate test database when possible, since it creates transaction data.
+These results are specific to the test environment and workload. Actual performance may vary depending on hardware, database configuration, connection-pool settings, and transaction workload.
 
 ## SQL Deliverables
+
+The SQL scripts and performance analysis are available in the `database/` directory.
 
 | File | Description |
 |---|---|
 | `schema.sql` | Database tables, constraints, and indexes |
 | `seed.sql` | Sample customers, accounts, and transactions |
-| `reports.sql` | Five required banking reports |
+| `reports.sql` | Five banking reports |
 | `performance_analysis.md` | SQL execution plans and performance observations |
+
+### SQL Performance Analysis
+
+PostgreSQL `EXPLAIN ANALYZE` with `BUFFERS` was used to examine three reporting queries.
+
+The SQL analysis was performed using the `banking_schema_test` database. The Java transaction benchmark used `banking_db`.
+
+The recorded SQL query execution times were:
+
+| Query | Execution Time |
+|---|---:|
+| Top 10 accounts by transaction volume | 0.606 ms |
+| Failed transactions grouped by reason | 0.138 ms |
+| Daily transaction amount by type | 0.387 ms |
+
+All three queries executed successfully in the test run. PostgreSQL selected sequential scans for the small test dataset. Indexes may become more beneficial as transaction volume increases.
+
+Detailed execution plans and observations are documented in `database/performance_analysis.md`.
+
+## Logging
+
+The application uses SLF4J and Logback for application logging.
+
+- Logging configuration: `src/main/resources/logback.xml`
+- Log output directory: `logs/`
+- The `logs/` directory contains the current log and archived log files.
 
 ## Author
 

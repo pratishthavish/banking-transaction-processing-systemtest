@@ -12,21 +12,28 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import exceptions.AccountNotFoundException;
+import exceptions.InsufficientFundException;
+import exceptions.ValidationException;
+import service.AdminDashboardService;
+import service.AdminReportsService;
 import service.BankService;
 import util.DBConnection;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import service.AdminDashboardService;
+
 public class BankingHttpServer {
+
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -34,26 +41,38 @@ public class BankingHttpServer {
 
     private HttpServer server;
     private ExecutorService executor;
+
     private final BankService bankService;
     private final AuthService authService = new AuthService();
     private final AdminSessionManager adminSessionManager = new AdminSessionManager();
     private final CustomerPinService customerPinService = new CustomerPinService();
     private final CustomerSessionManager customerSessionManager = new CustomerSessionManager();
+    private final AdminDashboardService adminDashboardService = new AdminDashboardService();
+    private final AdminReportsService adminReportsService = new AdminReportsService();
 
     private record CustomerLoginRequest(String accountNumber, String pin) {}
     private record AdminLoginRequest(String username, String password) {}
-    private final AdminDashboardService adminDashboardService = new AdminDashboardService();
+
+    private record CustomerTransactionRequest(
+            BigDecimal amount,
+            String note,
+            String idempotencyKey,
+            String destinationAccount
+    ) {}
+
     public BankingHttpServer(BankService bankService) {
         this.bankService = bankService;
     }
 
     public void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", 8080), 0);
+
         executor = new ThreadPoolExecutor(
                 5, 10, 60, TimeUnit.SECONDS,
                 new ArrayBlockingQueue<>(100),
                 new ThreadPoolExecutor.AbortPolicy()
         );
+
         server.setExecutor(executor);
 
         // ADMIN LOGIN
@@ -111,7 +130,6 @@ public class BankingHttpServer {
                         "message", "Invalid username or password"
                 ));
             } catch (Exception e) {
-                System.err.println("Admin login error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -146,7 +164,6 @@ public class BankingHttpServer {
                 ));
 
             } catch (Exception e) {
-                System.err.println("Admin session verification error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -166,7 +183,9 @@ public class BankingHttpServer {
                     return;
                 }
 
-                adminSessionManager.invalidateSession(getCookieToken(exchange, "NG_ADMIN_SESSION"));
+                adminSessionManager.invalidateSession(
+                        getCookieToken(exchange, "NG_ADMIN_SESSION")
+                );
 
                 exchange.getResponseHeaders().add(
                         "Set-Cookie",
@@ -179,7 +198,6 @@ public class BankingHttpServer {
                 ));
 
             } catch (Exception e) {
-                System.err.println("Admin logout error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -189,7 +207,8 @@ public class BankingHttpServer {
                 exchange.close();
             }
         });
-// ADMIN RECENT TRANSACTIONS
+
+        // ADMIN RECENT TRANSACTIONS
         server.createContext("/api/admin/recent-transactions", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -198,22 +217,60 @@ public class BankingHttpServer {
                     return;
                 }
 
-                if (!requireAdmin(exchange)) {
-                    return;
-                }
+                if (!requireAdmin(exchange)) return;
 
                 sendJson(exchange, 200, adminDashboardService.getRecentTransactions(10));
 
             } catch (Exception e) {
-                System.err.println("Admin recent transactions error:");
                 e.printStackTrace();
-                sendJson(exchange, 500, Map.of(
-                        "error", "Unable to retrieve recent transactions"
-                ));
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve recent transactions"));
             } finally {
                 exchange.close();
             }
         });
+
+        // ADMIN ALL TRANSACTIONS
+        server.createContext("/api/admin/transactions", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminDashboardService.getAllTransactions());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve transactions"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        // ADMIN TRANSACTION SUMMARY
+        server.createContext("/api/admin/transaction-summary", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminDashboardService.getTransactionSummary());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve transaction summary"));
+            } finally {
+                exchange.close();
+            }
+        });
+
         // CUSTOMER LOGIN
         server.createContext("/api/customer/login", exchange -> {
             try {
@@ -281,7 +338,6 @@ public class BankingHttpServer {
                     ));
                 }
             } catch (Exception e) {
-                System.err.println("Customer login error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -319,7 +375,6 @@ public class BankingHttpServer {
                 ));
 
             } catch (Exception e) {
-                System.err.println("Customer session verification error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -354,7 +409,6 @@ public class BankingHttpServer {
                 ));
 
             } catch (Exception e) {
-                System.err.println("Customer logout error:");
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
                         "success", false,
@@ -365,6 +419,18 @@ public class BankingHttpServer {
             }
         });
 
+        // CUSTOMER DEPOSIT
+        server.createContext("/api/customer/deposit", exchange ->
+                handleCustomerTransaction(exchange, "DEPOSIT"));
+
+        // CUSTOMER WITHDRAWAL
+        server.createContext("/api/customer/withdraw", exchange ->
+                handleCustomerTransaction(exchange, "WITHDRAW"));
+
+        // CUSTOMER TRANSFER
+        server.createContext("/api/customer/transfer", exchange ->
+                handleCustomerTransaction(exchange, "TRANSFER"));
+
         // ADMIN ACCOUNT LIST
         server.createContext("/api/accounts", exchange -> {
             try {
@@ -374,9 +440,7 @@ public class BankingHttpServer {
                     return;
                 }
 
-                if (!requireAdmin(exchange)) {
-                    return;
-                }
+                if (!requireAdmin(exchange)) return;
 
                 sendJson(exchange, 200, bankService.getAccountSummaries());
 
@@ -415,15 +479,11 @@ public class BankingHttpServer {
                     return;
                 }
 
-                // Admins can view all account histories.
-                // Customers can view only their own account history.
                 if (!isAuthenticatedAdmin(exchange)) {
                     String customerAccount = getAuthenticatedCustomer(exchange);
 
                     if (customerAccount == null) {
-                        sendJson(exchange, 401, Map.of(
-                                "error", "Authentication required"
-                        ));
+                        sendJson(exchange, 401, Map.of("error", "Authentication required"));
                         return;
                     }
 
@@ -454,11 +514,9 @@ public class BankingHttpServer {
                     return;
                 }
 
-                if (!requireAdmin(exchange)) {
-                    return;
-                }
+                if (!requireAdmin(exchange)) return;
 
-                sendJson(exchange, 200, bankService.getFailedTransactionSummary());
+                sendJson(exchange, 200, adminReportsService.getFailureReasons());
 
             } catch (Exception e) {
                 e.printStackTrace();
@@ -470,7 +528,145 @@ public class BankingHttpServer {
             }
         });
 
-        // HEALTH CHECK - PUBLIC
+        // ADMIN REPORTS
+        server.createContext("/api/admin/reports/top-accounts", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminReportsService.getTopAccounts());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve top accounts"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        server.createContext("/api/admin/reports/daily-transactions", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminReportsService.getDailyTransactions());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve daily transactions"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        server.createContext("/api/admin/reports/threshold-accounts", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                String value = exchange.getRequestURI().getQuery();
+                int minimum = 5;
+
+                if (value != null && value.startsWith("minimum=")) {
+                    try {
+                        minimum = Integer.parseInt(value.substring("minimum=".length()));
+                    } catch (NumberFormatException e) {
+                        sendJson(exchange, 400, Map.of("error", "Invalid minimum value"));
+                        return;
+                    }
+                }
+
+                sendJson(exchange, 200, adminReportsService.getAccountsAboveThreshold(minimum));
+
+            } catch (IllegalArgumentException e) {
+                sendJson(exchange, 400, Map.of("error", e.getMessage()));
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve threshold accounts"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        server.createContext("/api/admin/reports/customers", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminReportsService.getCustomers());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve customers"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        server.createContext("/api/admin/reports/customer-history", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                String query = exchange.getRequestURI().getRawQuery();
+                String email = null;
+
+                if (query != null) {
+                    for (String parameter : query.split("&")) {
+                        String[] parts = parameter.split("=", 2);
+
+                        if (parts.length == 2 && parts[0].equals("email")) {
+                            email = java.net.URLDecoder.decode(
+                                    parts[1], StandardCharsets.UTF_8
+                            );
+                            break;
+                        }
+                    }
+                }
+
+                if (email == null || email.isBlank()) {
+                    sendJson(exchange, 400, Map.of("error", "Customer email is required"));
+                    return;
+                }
+
+                sendJson(exchange, 200, adminReportsService.getCustomerHistory(email));
+
+            } catch (IllegalArgumentException e) {
+                sendJson(exchange, 400, Map.of("error", e.getMessage()));
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of("error", "Unable to retrieve customer history"));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        // HEALTH CHECK
         server.createContext("/api/health", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -538,7 +734,6 @@ public class BankingHttpServer {
                 }
 
             } catch (Exception e) {
-                System.err.println("Static file error:");
                 e.printStackTrace();
 
                 if (exchange.getResponseCode() == -1) {
@@ -557,6 +752,210 @@ public class BankingHttpServer {
         System.out.println("Accounts: http://localhost:8080/api/accounts");
     }
 
+    // PROCESS CUSTOMER MONEY-MOVEMENT REQUESTS
+    private void handleCustomerTransaction(HttpExchange exchange, String operation)
+            throws IOException {
+
+        try {
+            if (!exchange.getRequestMethod().equals("POST")) {
+                exchange.getResponseHeaders().set("Allow", "POST");
+                sendJson(exchange, 405, Map.of(
+                        "success", false,
+                        "message", "Method not allowed"
+                ));
+                return;
+            }
+
+            String expectedPath = "/api/customer/" + operation.toLowerCase();
+
+            if (!exchange.getRequestURI().getPath().equals(expectedPath)) {
+                sendJson(exchange, 404, Map.of(
+                        "success", false,
+                        "message", "Not found"
+                ));
+                return;
+            }
+
+            // Account number comes from the authenticated session.
+            String accountNumber = getAuthenticatedCustomer(exchange);
+
+            if (accountNumber == null) {
+                sendJson(exchange, 401, Map.of(
+                        "success", false,
+                        "message", "Customer authentication required"
+                ));
+                return;
+            }
+
+            CustomerTransactionRequest request;
+
+            try {
+                request = objectMapper.readValue(
+                        exchange.getRequestBody(),
+                        CustomerTransactionRequest.class
+                );
+            } catch (Exception e) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "message", "Invalid transaction request"
+                ));
+                return;
+            }
+
+            if (request == null || request.amount() == null
+                    || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "message", "Amount must be greater than zero"
+                ));
+                return;
+            }
+
+            if (request.amount().scale() > 2) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "message", "Amount cannot have more than 2 decimal places"
+                ));
+                return;
+            }
+
+            if (request.idempotencyKey() == null
+                    || request.idempotencyKey().isBlank()
+                    || request.idempotencyKey().length() > 100) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "message", "A valid idempotency key is required"
+                ));
+                return;
+            }
+
+            String note = request.note() == null ? null : request.note().trim();
+
+            if (note != null && note.length() > 250) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "message", "Note cannot exceed 250 characters"
+                ));
+                return;
+            }
+
+            switch (operation) {
+                case "DEPOSIT" ->
+                        bankService.deposit(
+                                accountNumber,
+                                request.amount(),
+                                note,
+                                request.idempotencyKey().trim()
+                        );
+
+                case "WITHDRAW" ->
+                        bankService.withdraw(
+                                accountNumber,
+                                request.amount(),
+                                note,
+                                request.idempotencyKey().trim()
+                        );
+
+                case "TRANSFER" -> {
+                    String destination = request.destinationAccount();
+
+                    if (destination == null || destination.isBlank()) {
+                        sendJson(exchange, 400, Map.of(
+                                "success", false,
+                                "message", "Destination account is required"
+                        ));
+                        return;
+                    }
+
+                    destination = destination.trim();
+
+                    if (destination.equals(accountNumber)) {
+                        sendJson(exchange, 400, Map.of(
+                                "success", false,
+                                "message", "Source and destination accounts cannot be the same"
+                        ));
+                        return;
+                    }
+
+                    bankService.transfer(
+                            accountNumber,
+                            destination,
+                            request.amount(),
+                            note,
+                            request.idempotencyKey().trim()
+                    );
+                }
+
+                default -> {
+                    sendJson(exchange, 404, Map.of(
+                            "success", false,
+                            "message", "Unknown transaction operation"
+                    ));
+                    return;
+                }
+            }
+
+            sendJson(exchange, 200, Map.of(
+                    "success", true,
+                    "message", operation + " completed successfully"
+            ));
+
+        } catch (RuntimeException e) {
+            Throwable cause = getRootCause(e);
+            String message = cause.getMessage() == null
+                    ? "Transaction could not be completed"
+                    : cause.getMessage();
+
+            if (cause instanceof InsufficientFundException) {
+                sendJson(exchange, 409, Map.of(
+                        "success", false,
+                        "status", "REJECTED",
+                        "message", "Insufficient balance"
+                ));
+            } else if (cause instanceof AccountNotFoundException) {
+                sendJson(exchange, 404, Map.of(
+                        "success", false,
+                        "status", "REJECTED",
+                        "message", "Account not found"
+                ));
+            } else if (cause instanceof ValidationException) {
+                sendJson(exchange, 400, Map.of(
+                        "success", false,
+                        "status", "REJECTED",
+                        "message", message
+                ));
+            } else {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of(
+                        "success", false,
+                        "status", "FAILED",
+                        "message", "Transaction failed due to a system error"
+                ));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            sendJson(exchange, 500, Map.of(
+                    "success", false,
+                    "status", "FAILED",
+                    "message", "Unable to process transaction"
+            ));
+        } finally {
+            exchange.close();
+        }
+    }
+
+    // FIND THE ORIGINAL EXCEPTION
+    private Throwable getRootCause(Throwable exception) {
+        Throwable cause = exception;
+
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+
+        return cause;
+    }
+
     // CHECK ADMIN AUTHENTICATION
     private boolean isAuthenticatedAdmin(HttpExchange exchange) {
         String token = getCookieToken(exchange, "NG_ADMIN_SESSION");
@@ -573,6 +972,7 @@ public class BankingHttpServer {
             ));
             return false;
         }
+
         return true;
     }
 
@@ -601,8 +1001,10 @@ public class BankingHttpServer {
         return customerSessionManager.getAccountNumber(token);
     }
 
+    // SEND JSON RESPONSE
     private void sendJson(HttpExchange exchange, int status, Object data)
             throws IOException {
+
         byte[] responseBytes = objectMapper.writeValueAsBytes(data);
 
         exchange.getResponseHeaders().set(
@@ -618,6 +1020,7 @@ public class BankingHttpServer {
         }
     }
 
+    // CONTENT TYPE FOR STATIC FILES
     private String getContentType(String path) {
         if (path.endsWith(".html")) return "text/html; charset=UTF-8";
         if (path.endsWith(".css")) return "text/css; charset=UTF-8";

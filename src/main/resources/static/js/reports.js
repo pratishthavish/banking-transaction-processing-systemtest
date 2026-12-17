@@ -8,8 +8,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const customerHistoryBody = document.getElementById("customerHistoryBody");
     const minimumTransactions = document.getElementById("minimumTransactions");
 
-    let accountData = [];
-    let allTransactions = [];
     let customers = [];
     let topAccountsData = [];
     let failureReportData = [];
@@ -17,63 +15,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     let thresholdReportData = [];
     let customerHistoryData = [];
 
-    try {
-        const accountsResponse = await fetch("/api/accounts");
-        if (!accountsResponse.ok) throw new Error("Unable to retrieve accounts.");
-
-        const accounts = await accountsResponse.json();
-
-        const responses = await Promise.all(
-            accounts.map(account =>
-                fetch(`/api/accounts/${encodeURIComponent(account.accountNo)}/transactions`)
-            )
-        );
-
-        if (responses.some(response => !response.ok)) {
-            throw new Error("Unable to retrieve transaction histories.");
-        }
-
-        const transactionLists = await Promise.all(
-            responses.map(response => response.json())
-        );
-
-        accountData = accounts.map((account, index) => ({
-            account,
-            transactions: transactionLists[index]
-        }));
-
-        const transactionMap = new Map();
-
-        transactionLists.flat().forEach(transaction => {
-            transactionMap.set(transaction.id, transaction);
-        });
-
-        allTransactions = Array.from(transactionMap.values());
-        allTransactions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
-        loadTopAccounts();
-        await loadFailureReport();
-        loadDailyReport();
-        loadThresholdReport();
-        loadCustomers();
-
-    } catch (error) {
-        console.error("Reports loading error:", error);
-        topAccountsBody.innerHTML = '<tr><td colspan="5">Unable to load report.</td></tr>';
-        failedReasons.innerHTML = '<div class="reason-card"><span>Unable to load report</span></div>';
-        dailyTransactionsBody.innerHTML = '<tr><td colspan="5">Unable to load report.</td></tr>';
-        accountsThresholdBody.innerHTML = '<tr><td colspan="3">Unable to load report.</td></tr>';
-        customerSelect.innerHTML = '<option value="">Unable to load customers</option>';
-    }
-
     document.getElementById("filterAccounts").addEventListener("click", () => {
         const minimum = Number(minimumTransactions.value);
-
         if (!Number.isInteger(minimum) || minimum < 1) {
             alert("Please enter a valid minimum transaction count.");
             return;
         }
-
         loadThresholdReport(minimum);
     });
 
@@ -84,10 +31,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             ["Rank", "Account Number", "Customer", "Transaction Count", "Successful Transaction Amount (INR)"],
             ...topAccountsData.map((item, index) => [
                 index + 1,
-                item.account.accountNo,
-                item.account.customerName,
-                item.count,
-                item.amount.toFixed(2)
+                item.accountNo,
+                item.customerName,
+                item.transactionCount,
+                Number(item.successfulAmount || 0).toFixed(2)
             ])
         ]);
     });
@@ -119,9 +66,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         exportCSV("NG_Bank_Accounts_Transaction_Threshold", [
             ["Account Number", "Customer", "Transaction Count"],
             ...thresholdReportData.map(item => [
-                item.account.accountNo,
-                item.account.customerName,
-                item.transactions.length
+                item.accountNo,
+                item.customerName,
+                item.transactionCount
             ])
         ]);
     });
@@ -133,7 +80,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const customer = customers.find(item => item.email === customerSelect.value);
-        const customerName = customer ? customer.name.replace(/[^a-z0-9_-]/gi, "_") : "Customer";
+        const customerName = customer
+            ? customer.name.replace(/[^a-z0-9_-]/gi, "_")
+            : "Customer";
 
         exportCSV(`NG_Bank_${customerName}_Transaction_History`, [
             ["Transaction ID", "Account Number", "Type", "Amount (INR)", "Date & Time", "Status"],
@@ -148,55 +97,57 @@ document.addEventListener("DOMContentLoaded", async () => {
         ]);
     });
 
-    function loadTopAccounts() {
-        const rankedAccounts = accountData.map(({account, transactions}) => {
-            const successfulAmount = transactions
-                .filter(transaction => transaction.status === "SUCCESS")
-                .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
-
-            return {
-                account,
-                count: transactions.length,
-                amount: successfulAmount
-            };
+    async function apiGet(url) {
+        const response = await fetch(url, {
+            method: "GET",
+            credentials: "same-origin",
+            headers: { "Accept": "application/json" }
         });
 
-        rankedAccounts.sort((a, b) => b.count - a.count);
-        topAccountsData = rankedAccounts.slice(0, 10);
-        topAccountsBody.innerHTML = "";
-
-        if (!rankedAccounts.length) {
-            topAccountsBody.innerHTML = '<tr><td colspan="5">No accounts found.</td></tr>';
-            return;
+        if (response.status === 401) {
+            window.location.replace("/admin/login.html");
+            throw new Error("Admin session expired.");
         }
 
-        topAccountsData.forEach((item, index) => {
-            const row = document.createElement("tr");
+        if (!response.ok) {
+            throw new Error(`Request failed (${response.status})`);
+        }
 
-            row.innerHTML = `
-                <td>${index + 1}</td>
-                <td>${escapeHTML(item.account.accountNo)}</td>
-                <td>${escapeHTML(item.account.customerName)}</td>
-                <td>${item.count}</td>
-                <td>${formatCurrency(item.amount)}</td>
-            `;
+        return response.json();
+    }
 
-            topAccountsBody.appendChild(row);
-        });
+    async function loadTopAccounts() {
+        try {
+            topAccountsBody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+            topAccountsData = await apiGet("/api/admin/reports/top-accounts");
+
+            if (!topAccountsData.length) {
+                topAccountsBody.innerHTML = '<tr><td colspan="5">No account transactions found.</td></tr>';
+                return;
+            }
+
+            topAccountsBody.innerHTML = "";
+            topAccountsData.forEach((item, index) => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${escapeHTML(item.accountNo)}</td>
+                    <td>${escapeHTML(item.customerName)}</td>
+                    <td>${Number(item.transactionCount)}</td>
+                    <td>${formatCurrency(item.successfulAmount)}</td>
+                `;
+                topAccountsBody.appendChild(row);
+            });
+        } catch (error) {
+            console.error("Top accounts report error:", error);
+            topAccountsBody.innerHTML = '<tr><td colspan="5">Unable to load top accounts.</td></tr>';
+        }
     }
 
     async function loadFailureReport() {
-        failedReasons.innerHTML = "<p>Loading failure report...</p>";
-        failureReportData = [];
-
         try {
-            const response = await fetch("/api/reports/failed-transactions");
-
-            if (!response.ok) {
-                throw new Error("Unable to retrieve failure report.");
-            }
-
-            failureReportData = await response.json();
+            failedReasons.innerHTML = "<p>Loading failure report...</p>";
+            failureReportData = await apiGet("/api/reports/failed-transactions");
             failedReasons.innerHTML = "";
 
             if (!failureReportData.length) {
@@ -210,7 +161,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             const totalFailed = failureReportData.reduce(
-                (sum, item) => sum + Number(item.count), 0
+                (sum, item) => sum + Number(item.count || 0), 0
             );
 
             failedReasons.innerHTML = `
@@ -221,7 +172,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${failureReportData.map(item => `
                     <div class="reason-card">
                         <span>${escapeHTML(item.reason || "Unknown reason")}</span>
-                        <h2>${Number(item.count)}</h2>
+                        <h2>${Number(item.count || 0)}</h2>
                         <small>Transactions</small>
                     </div>
                 `).join("")}
@@ -237,131 +188,123 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    function loadDailyReport() {
-        const dailyData = new Map();
+    async function loadDailyReport() {
+        try {
+            dailyTransactionsBody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+            const rows = await apiGet("/api/admin/reports/daily-transactions");
+            const dailyData = new Map();
 
-        allTransactions
-            .filter(transaction => transaction.status === "SUCCESS")
-            .forEach(transaction => {
-                const date = new Date(transaction.timestamp);
+            rows.forEach(item => {
+                const date = String(item.transactionDate).slice(0, 10);
+                if (!date || date === "undefined") return;
 
-                if (Number.isNaN(date.getTime())) return;
-
-                const dateKey = [
-                    date.getFullYear(),
-                    String(date.getMonth() + 1).padStart(2, "0"),
-                    String(date.getDate()).padStart(2, "0")
-                ].join("-");
-
-                if (!dailyData.has(dateKey)) {
-                    dailyData.set(dateKey, {
+                if (!dailyData.has(date)) {
+                    dailyData.set(date, {
                         deposits: 0,
                         withdrawals: 0,
                         transfers: 0
                     });
                 }
 
-                const day = dailyData.get(dateKey);
-                const amount = Number(transaction.amount) || 0;
+                const day = dailyData.get(date);
+                const amount = Number(item.totalAmount) || 0;
 
-                if (transaction.type === "DEPOSIT") day.deposits += amount;
-                if (transaction.type === "WITHDRAW") day.withdrawals += amount;
-                if (transaction.type === "TRANSFER") day.transfers += amount;
+                if (item.transactionType === "DEPOSIT") day.deposits += amount;
+                if (item.transactionType === "WITHDRAW") day.withdrawals += amount;
+                if (item.transactionType === "TRANSFER") day.transfers += amount;
             });
 
-        const sortedDays = Array.from(dailyData.entries())
-            .sort((a, b) => b[0].localeCompare(a[0]));
+            dailyReportData = Array.from(dailyData.entries())
+                .map(([date, data]) => ({
+                    date,
+                    ...data,
+                    total: data.deposits + data.withdrawals + data.transfers
+                }))
+                .sort((a, b) => b.date.localeCompare(a.date));
 
-        dailyTransactionsBody.innerHTML = "";
+            dailyTransactionsBody.innerHTML = "";
 
-        dailyReportData = sortedDays.map(([date, data]) => ({
-            date,
-            ...data,
-            total: data.deposits + data.withdrawals + data.transfers
-        }));
-
-        if (!sortedDays.length) {
-            dailyTransactionsBody.innerHTML =
-                '<tr><td colspan="5">No successful transactions found.</td></tr>';
-            return;
-        }
-
-        dailyReportData.forEach(item => {
-            const row = document.createElement("tr");
-
-            row.innerHTML = `
-                <td>${formatDate(item.date)}</td>
-                <td>${formatCurrency(item.deposits)}</td>
-                <td>${formatCurrency(item.withdrawals)}</td>
-                <td>${formatCurrency(item.transfers)}</td>
-                <td>${formatCurrency(item.total)}</td>
-            `;
-
-            dailyTransactionsBody.appendChild(row);
-        });
-    }
-
-    function loadThresholdReport(minimum = Number(minimumTransactions.value)) {
-        const filteredAccounts = accountData
-            .filter(item => item.transactions.length > minimum)
-            .sort((a, b) => b.transactions.length - a.transactions.length);
-
-        thresholdReportData = filteredAccounts;
-        accountsThresholdBody.innerHTML = "";
-
-        if (!filteredAccounts.length) {
-            accountsThresholdBody.innerHTML =
-                '<tr><td colspan="3">No accounts match this transaction count.</td></tr>';
-            return;
-        }
-
-        filteredAccounts.forEach(item => {
-            const row = document.createElement("tr");
-
-            row.innerHTML = `
-                <td>${escapeHTML(item.account.accountNo)}</td>
-                <td>${escapeHTML(item.account.customerName)}</td>
-                <td>${item.transactions.length}</td>
-            `;
-
-            accountsThresholdBody.appendChild(row);
-        });
-    }
-
-    function loadCustomers() {
-        const customerMap = new Map();
-
-        accountData.forEach(item => {
-            const email = (item.account.email || "").trim().toLowerCase();
-            if (!email) return;
-
-            if (!customerMap.has(email)) {
-                customerMap.set(email, {
-                    email,
-                    name: item.account.customerName,
-                    accounts: []
-                });
+            if (!dailyReportData.length) {
+                dailyTransactionsBody.innerHTML =
+                    '<tr><td colspan="5">No successful transactions found.</td></tr>';
+                return;
             }
 
-            customerMap.get(email).accounts.push(item);
-        });
-
-        customers = Array.from(customerMap.values())
-            .sort((a, b) => a.name.localeCompare(b.name));
-
-        customerSelect.innerHTML = '<option value="">Choose a customer</option>';
-
-        customers.forEach(customer => {
-            const option = document.createElement("option");
-            option.value = customer.email;
-            option.textContent = `${customer.name} - ${customer.email}`;
-            customerSelect.appendChild(option);
-        });
+            dailyReportData.forEach(item => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${formatDate(item.date)}</td>
+                    <td>${formatCurrency(item.deposits)}</td>
+                    <td>${formatCurrency(item.withdrawals)}</td>
+                    <td>${formatCurrency(item.transfers)}</td>
+                    <td>${formatCurrency(item.total)}</td>
+                `;
+                dailyTransactionsBody.appendChild(row);
+            });
+        } catch (error) {
+            console.error("Daily report error:", error);
+            dailyReportData = [];
+            dailyTransactionsBody.innerHTML =
+                '<tr><td colspan="5">Unable to load daily transactions.</td></tr>';
+        }
     }
 
-    function loadCustomerHistory() {
-        const selectedEmail = customerSelect.value;
+    async function loadThresholdReport(minimum = Number(minimumTransactions.value)) {
+        try {
+            accountsThresholdBody.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+            thresholdReportData = await apiGet(
+                `/api/admin/reports/threshold-accounts?minimum=${encodeURIComponent(minimum)}`
+            );
 
+            accountsThresholdBody.innerHTML = "";
+
+            if (!thresholdReportData.length) {
+                accountsThresholdBody.innerHTML =
+                    '<tr><td colspan="3">No accounts match this transaction count.</td></tr>';
+                return;
+            }
+
+            thresholdReportData.forEach(item => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${escapeHTML(item.accountNo)}</td>
+                    <td>${escapeHTML(item.customerName)}</td>
+                    <td>${Number(item.transactionCount)}</td>
+                `;
+                accountsThresholdBody.appendChild(row);
+            });
+        } catch (error) {
+            console.error("Threshold report error:", error);
+            thresholdReportData = [];
+            accountsThresholdBody.innerHTML =
+                '<tr><td colspan="3">Unable to load threshold report.</td></tr>';
+        }
+    }
+
+    async function loadCustomers() {
+        try {
+            customerSelect.innerHTML = '<option value="">Loading customers...</option>';
+            customers = await apiGet("/api/admin/reports/customers");
+            customerSelect.innerHTML = '<option value="">Choose a customer</option>';
+
+            customers.forEach(customer => {
+                const option = document.createElement("option");
+                option.value = customer.email;
+                option.textContent = `${customer.name} - ${customer.email}`;
+                customerSelect.appendChild(option);
+            });
+
+            if (!customers.length) {
+                customerSelect.innerHTML = '<option value="">No customers found</option>';
+            }
+        } catch (error) {
+            console.error("Customer list error:", error);
+            customerSelect.innerHTML = '<option value="">Unable to load customers</option>';
+        }
+    }
+
+    async function loadCustomerHistory() {
+        const selectedEmail = customerSelect.value;
         customerHistoryBody.innerHTML = "";
         customerHistoryData = [];
 
@@ -371,46 +314,37 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        const customer = customers.find(item => item.email === selectedEmail);
+        try {
+            customerHistoryBody.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+            customerHistoryData = await apiGet(
+                `/api/admin/reports/customer-history?email=${encodeURIComponent(selectedEmail)}`
+            );
 
-        if (!customer) return;
+            if (!customerHistoryData.length) {
+                customerHistoryBody.innerHTML =
+                    '<tr><td colspan="6">No transactions found for this customer.</td></tr>';
+                return;
+            }
 
-        const transactionMap = new Map();
-
-        customer.accounts.forEach(item => {
-            item.transactions.forEach(transaction => {
-                transactionMap.set(transaction.id, {
-                    ...transaction,
-                    accountNumber: transaction.accountNumber || item.account.accountNo
-                });
+            customerHistoryBody.innerHTML = "";
+            customerHistoryData.forEach(transaction => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${escapeHTML(transaction.id)}</td>
+                    <td>${escapeHTML(transaction.accountNumber)}</td>
+                    <td>${escapeHTML(transaction.type)}</td>
+                    <td>${formatCurrency(transaction.amount)}</td>
+                    <td>${formatDateTime(transaction.timestamp)}</td>
+                    <td><span class="status ${getStatusClass(transaction.status)}">${escapeHTML(transaction.status)}</span></td>
+                `;
+                customerHistoryBody.appendChild(row);
             });
-        });
-
-        const transactions = Array.from(transactionMap.values())
-            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
-        customerHistoryData = transactions;
-
-        if (!transactions.length) {
+        } catch (error) {
+            console.error("Customer history error:", error);
+            customerHistoryData = [];
             customerHistoryBody.innerHTML =
-                '<tr><td colspan="6">No transactions found for this customer.</td></tr>';
-            return;
+                '<tr><td colspan="6">Unable to load customer history.</td></tr>';
         }
-
-        transactions.forEach(transaction => {
-            const row = document.createElement("tr");
-
-            row.innerHTML = `
-                <td>${escapeHTML(transaction.id)}</td>
-                <td>${escapeHTML(transaction.accountNumber)}</td>
-                <td>${escapeHTML(transaction.type)}</td>
-                <td>${formatCurrency(transaction.amount)}</td>
-                <td>${formatDateTime(transaction.timestamp)}</td>
-                <td><span class="status ${getStatusClass(transaction.status)}">${escapeHTML(transaction.status)}</span></td>
-            `;
-
-            customerHistoryBody.appendChild(row);
-        });
     }
 
     function exportCSV(fileName, rows) {
@@ -422,11 +356,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const csvContent = "\uFEFF" + rows.map(row =>
             row.map(value => {
                 let text = String(value ?? "");
-
                 if (/^[\s]*[=+\-@]/.test(text)) {
                     text = "'" + text;
                 }
-
                 return `"${text.replace(/"/g, '""')}"`;
             }).join(",")
         ).join("\r\n");
@@ -437,14 +369,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-
         link.href = url;
         link.download = `${fileName}_${new Date().toISOString().slice(0, 10)}.csv`;
-
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
@@ -457,7 +386,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function formatDate(value) {
         const date = new Date(`${value}T00:00:00`);
-        return date.toLocaleDateString("en-IN", {
+        return Number.isNaN(date.getTime()) ? escapeHTML(value) : date.toLocaleDateString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric"
@@ -485,4 +414,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             "'": "&#39;"
         })[char]);
     }
+
+    // Load independent reports in parallel.
+    await Promise.all([
+        loadTopAccounts(),
+        loadFailureReport(),
+        loadDailyReport(),
+        loadThresholdReport(),
+        loadCustomers()
+    ]);
 });

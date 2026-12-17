@@ -1,8 +1,5 @@
 
 document.addEventListener("DOMContentLoaded", async function () {
-    const loginUrl = "login.html";
-
-    // Verify customer session before displaying the dashboard.
     document.body.style.visibility = "hidden";
 
     try {
@@ -13,34 +10,37 @@ document.addEventListener("DOMContentLoaded", async function () {
         });
 
         if (!response.ok) {
-            window.location.replace(loginUrl);
+            window.location.replace("login.html");
             return;
         }
 
         const result = await response.json();
 
         if (!result.success || !result.authenticated) {
-            window.location.replace(loginUrl);
+            window.location.replace("login.html");
             return;
         }
 
-        // Display authenticated customer's account number.
-        const welcomeHeading = document.querySelector(".customer-header h1");
+        // Populate the logged-in customer's account number.
+        const accountInput = document.getElementById("account");
+        const sourceAccountInput = document.getElementById("sourceAccount");
 
-        if (welcomeHeading) {
-            welcomeHeading.textContent =
-                "Welcome back! Account: " + result.accountNumber;
+        if (accountInput && result.accountNumber) {
+            accountInput.value = result.accountNumber;
+        }
+
+        if (sourceAccountInput && result.accountNumber) {
+            sourceAccountInput.value = result.accountNumber;
         }
 
         document.body.style.visibility = "visible";
 
     } catch (error) {
         console.error("Customer session verification failed:", error);
-        window.location.replace(loginUrl);
+        window.location.replace("login.html");
     }
 });
 
-// Customer logout.
 document.addEventListener("click", async function (event) {
     const logoutLink = event.target.closest(".logout-link");
 
