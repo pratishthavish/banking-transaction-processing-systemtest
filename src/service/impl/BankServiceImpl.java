@@ -408,11 +408,18 @@ public class BankServiceImpl implements BankService {
         }
     }
 
+
     private void logTransactionFailure(String transactionId, String account, String operation, long startTime, Exception exception) {
         String category = getErrorCategory(exception);
-        logger.error("transactionId={} account={} operation={} result=FAILED errorCategory={} durationMs={} message={}",
-                transactionId, account, operation, category, getDurationMillis(startTime), exception.getMessage(), exception);
+        String result = switch (category) {
+            case "INSUFFICIENT_FUNDS", "ACCOUNT_NOT_FOUND", "VALIDATION_ERROR" -> "REJECTED";
+            default -> "FAILED";
+        };
+
+        logger.error("transactionId={} account={} operation={} result={} errorCategory={} durationMs={} message={}",
+                transactionId, account, operation, result, category, getDurationMillis(startTime), exception.getMessage(), exception);
     }
+
 
     private String getErrorCategory(Throwable exception) {
         Throwable cause = exception;
