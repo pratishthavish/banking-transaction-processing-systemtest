@@ -76,7 +76,7 @@ public class BankServiceImpl implements BankService {
         String accountNumber = getAccountNumber();
         Account account = new Account(accountNumber, customerId, BigDecimal.ZERO, accountType.toUpperCase());
         accountRepository.save(account);
-        logger.info("New bank account is created successfully.\nAccount: {}, Customer: {}", accountNumber, name);
+        logger.info("New bank account created. Account: {}, Customer: {}", accountNumber, name);
         return accountNumber;
     }
 
@@ -121,80 +121,100 @@ public class BankServiceImpl implements BankService {
 
     @Override
     public void deposit(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
-        BigDecimal value = validateAmount(amount);
         String transactionId = UUID.randomUUID().toString();
-        logger.info("Deposit operation started. Account: {}, Amount: {}", accountNumber, value);
+        long startTime = System.nanoTime();
+        BigDecimal value = validateAmount(amount);
 
-        executeTransaction(connection -> {
-            Transaction existing = checkIdempotency(connection, idempotencyKey, null, accountNumber, value, note, Type.DEPOSIT);
-            if (existing != null) return;
+        logger.info("transactionId={} account={} operation=DEPOSIT result=STARTED amount={}",
+                transactionId, accountNumber, value);
 
-            Account account = getLockedAccount(connection, accountNumber);
-            validateActiveAccount(account);
-            BigDecimal newBalance = account.getBalance().add(value);
-            accountRepository.updateBalance(connection, accountNumber, newBalance);
+        try {
+            executeTransaction(connection -> {
+                Transaction existing = checkIdempotency(connection, idempotencyKey, null, accountNumber, value, note, Type.DEPOSIT);
+                if (existing != null) return;
 
-            Transaction transaction = createTransaction(transactionId, null, accountNumber, value, note, Type.DEPOSIT, idempotencyKey, "SUCCESS");
-            transactionRepository.add(connection, transaction);
-            transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Deposit completed successfully");
-        }, exception -> {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
+                Account account = getLockedAccount(connection, accountNumber);
+                validateActiveAccount(account);
+                BigDecimal newBalance = account.getBalance().add(value);
+                accountRepository.updateBalance(connection, accountNumber, newBalance);
 
-            if (message.contains("previously rejected") || message.contains("previously failed") || message.contains("already been used") || message.contains("Idempotency key is required")) return;
+                Transaction transaction = createTransaction(transactionId, null, accountNumber, value, note, Type.DEPOSIT, idempotencyKey, "SUCCESS");
+                transactionRepository.add(connection, transaction);
+                transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Deposit completed successfully");
+            }, exception -> {
+                String message = exception.getMessage() == null ? "" : exception.getMessage();
 
-            String outcome = exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
+                if (isIdempotencyError(message)) return;
 
-            try {
-                String validAccount = accountRepository.findByNumber(accountNumber).isPresent() ? accountNumber : null;
-                Transaction failedTransaction = createTransaction(transactionId, null, validAccount, value, note, Type.DEPOSIT, idempotencyKey, outcome);
-                recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown deposit error" : message);
-            } catch (Exception recordingError) {
-                logger.error("Could not prepare deposit failure record. Transaction ID: {}", transactionId, recordingError);
-            }
-        });
+                String outcome = exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
 
-        logger.info("Amount deposited successfully. Account: {}, Amount: {}", accountNumber, value);
+                try {
+                    String validAccount = accountRepository.findByNumber(accountNumber).isPresent() ? accountNumber : null;
+                    Transaction failedTransaction = createTransaction(transactionId, null, validAccount, value, note, Type.DEPOSIT, idempotencyKey, outcome);
+                    recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown deposit error" : message);
+                } catch (Exception recordingError) {
+                    logger.error("Could not prepare deposit failure record. Transaction ID: {}", transactionId, recordingError);
+                }
+            });
+
+            logger.info("transactionId={} account={} operation=DEPOSIT result=SUCCESS durationMs={}",
+                    transactionId, accountNumber, getDurationMillis(startTime));
+        } catch (RuntimeException e) {
+            logTransactionFailure(transactionId, accountNumber, "DEPOSIT", startTime, e);
+            throw e;
+        }
     }
 
     @Override
     public void withdraw(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
-        BigDecimal value = validateAmount(amount);
         String transactionId = UUID.randomUUID().toString();
-        logger.info("Withdrawal operation started. Account: {}, Amount: {}", accountNumber, value);
+        long startTime = System.nanoTime();
+        BigDecimal value = validateAmount(amount);
 
-        executeTransaction(connection -> {
-            Transaction existing = checkIdempotency(connection, idempotencyKey, accountNumber, null, value, note, Type.WITHDRAW);
-            if (existing != null) return;
+        logger.info("transactionId={} account={} operation=WITHDRAW result=STARTED amount={}",
+                transactionId, accountNumber, value);
 
-            Account account = getLockedAccount(connection, accountNumber);
-            validateActiveAccount(account);
-            BigDecimal currentBalance = account.getBalance();
+        try {
+            executeTransaction(connection -> {
+                Transaction existing = checkIdempotency(connection, idempotencyKey, accountNumber, null, value, note, Type.WITHDRAW);
+                if (existing != null) return;
 
-            if (currentBalance.compareTo(value) < 0) throw new InsufficientFundException("Insufficient balance");
+                Account account = getLockedAccount(connection, accountNumber);
+                validateActiveAccount(account);
+                BigDecimal currentBalance = account.getBalance();
 
-            BigDecimal newBalance = currentBalance.subtract(value);
-            accountRepository.updateBalance(connection, accountNumber, newBalance);
+                if (currentBalance.compareTo(value) < 0) {
+                    throw new InsufficientFundException("Insufficient balance");
+                }
 
-            Transaction transaction = createTransaction(transactionId, accountNumber, null, value, note, Type.WITHDRAW, idempotencyKey, "SUCCESS");
-            transactionRepository.add(connection, transaction);
-            transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Withdrawal completed successfully");
-        }, exception -> {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
+                BigDecimal newBalance = currentBalance.subtract(value);
+                accountRepository.updateBalance(connection, accountNumber, newBalance);
 
-            if (message.contains("previously rejected") || message.contains("previously failed") || message.contains("already been used") || message.contains("Idempotency key is required")) return;
+                Transaction transaction = createTransaction(transactionId, accountNumber, null, value, note, Type.WITHDRAW, idempotencyKey, "SUCCESS");
+                transactionRepository.add(connection, transaction);
+                transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Withdrawal completed successfully");
+            }, exception -> {
+                String message = exception.getMessage() == null ? "" : exception.getMessage();
 
-            String outcome = exception instanceof InsufficientFundException || exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
+                if (isIdempotencyError(message)) return;
 
-            try {
-                String validAccount = accountRepository.findByNumber(accountNumber).isPresent() ? accountNumber : null;
-                Transaction failedTransaction = createTransaction(transactionId, validAccount, null, value, note, Type.WITHDRAW, idempotencyKey, outcome);
-                recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown withdrawal error" : message);
-            } catch (Exception recordingError) {
-                logger.error("Could not prepare withdrawal failure record. Transaction ID: {}", transactionId, recordingError);
-            }
-        });
+                String outcome = exception instanceof InsufficientFundException || exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
 
-        logger.info("Amount withdrawn successfully. Account: {}, Amount: {}", accountNumber, value);
+                try {
+                    String validAccount = accountRepository.findByNumber(accountNumber).isPresent() ? accountNumber : null;
+                    Transaction failedTransaction = createTransaction(transactionId, validAccount, null, value, note, Type.WITHDRAW, idempotencyKey, outcome);
+                    recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown withdrawal error" : message);
+                } catch (Exception recordingError) {
+                    logger.error("Could not prepare withdrawal failure record. Transaction ID: {}", transactionId, recordingError);
+                }
+            });
+
+            logger.info("transactionId={} account={} operation=WITHDRAW result=SUCCESS durationMs={}",
+                    transactionId, accountNumber, getDurationMillis(startTime));
+        } catch (RuntimeException e) {
+            logTransactionFailure(transactionId, accountNumber, "WITHDRAW", startTime, e);
+            throw e;
+        }
     }
 
     @Override
@@ -203,54 +223,65 @@ public class BankServiceImpl implements BankService {
             throw new ValidationException("Source and destination accounts should not be same.");
         }
 
-        BigDecimal value = validateAmount(amount);
         String transactionId = UUID.randomUUID().toString();
-        logger.info("Transfer operation started. From: {}, To: {}, Amount: {}", fromAccount, toAccount, value);
+        long startTime = System.nanoTime();
+        BigDecimal value = validateAmount(amount);
 
-        executeTransaction(connection -> {
-            Transaction existing = checkIdempotency(connection, idempotencyKey, fromAccount, toAccount, value, note, Type.TRANSFER);
-            if (existing != null) return;
+        logger.info("transactionId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=STARTED amount={}",
+                transactionId, fromAccount, toAccount, value);
 
-            String firstAccount = fromAccount.compareTo(toAccount) < 0 ? fromAccount : toAccount;
-            String secondAccount = fromAccount.compareTo(toAccount) < 0 ? toAccount : fromAccount;
+        try {
+            executeTransaction(connection -> {
+                Transaction existing = checkIdempotency(connection, idempotencyKey, fromAccount, toAccount, value, note, Type.TRANSFER);
+                if (existing != null) return;
 
-            Account first = getLockedAccount(connection, firstAccount);
-            Account second = getLockedAccount(connection, secondAccount);
+                String firstAccount = fromAccount.compareTo(toAccount) < 0 ? fromAccount : toAccount;
+                String secondAccount = fromAccount.compareTo(toAccount) < 0 ? toAccount : fromAccount;
 
-            Account source = fromAccount.equals(firstAccount) ? first : second;
-            Account destination = toAccount.equals(firstAccount) ? first : second;
+                Account first = getLockedAccount(connection, firstAccount);
+                Account second = getLockedAccount(connection, secondAccount);
 
-            validateActiveAccount(source);
-            validateActiveAccount(destination);
+                Account source = fromAccount.equals(firstAccount) ? first : second;
+                Account destination = toAccount.equals(firstAccount) ? first : second;
 
-            BigDecimal sourceBalance = source.getBalance();
-            if (sourceBalance.compareTo(value) < 0) throw new InsufficientFundException("Insufficient balance");
+                validateActiveAccount(source);
+                validateActiveAccount(destination);
 
-            BigDecimal destinationBalance = destination.getBalance();
-            accountRepository.updateBalance(connection, fromAccount, sourceBalance.subtract(value));
-            accountRepository.updateBalance(connection, toAccount, destinationBalance.add(value));
+                BigDecimal sourceBalance = source.getBalance();
+                if (sourceBalance.compareTo(value) < 0) {
+                    throw new InsufficientFundException("Insufficient balance");
+                }
 
-            Transaction transaction = createTransaction(transactionId, fromAccount, toAccount, value, note, Type.TRANSFER, idempotencyKey, "SUCCESS");
-            transactionRepository.add(connection, transaction);
-            transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Transfer completed successfully");
-        }, exception -> {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
+                BigDecimal destinationBalance = destination.getBalance();
+                accountRepository.updateBalance(connection, fromAccount, sourceBalance.subtract(value));
+                accountRepository.updateBalance(connection, toAccount, destinationBalance.add(value));
 
-            if (message.contains("previously rejected") || message.contains("previously failed") || message.contains("already been used") || message.contains("Idempotency key is required")) return;
+                Transaction transaction = createTransaction(transactionId, fromAccount, toAccount, value, note, Type.TRANSFER, idempotencyKey, "SUCCESS");
+                transactionRepository.add(connection, transaction);
+                transactionAuditRepository.save(connection, transactionId, "SUCCESS", "Transfer completed successfully");
+            }, exception -> {
+                String message = exception.getMessage() == null ? "" : exception.getMessage();
 
-            String outcome = exception instanceof InsufficientFundException || exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
+                if (isIdempotencyError(message)) return;
 
-            try {
-                String validSource = accountRepository.findByNumber(fromAccount).isPresent() ? fromAccount : null;
-                String validDestination = accountRepository.findByNumber(toAccount).isPresent() ? toAccount : null;
-                Transaction failedTransaction = createTransaction(transactionId, validSource, validDestination, value, note, Type.TRANSFER, idempotencyKey, outcome);
-                recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown transfer error" : message);
-            } catch (Exception recordingError) {
-                logger.error("Could not prepare transfer failure record. Transaction ID: {}", transactionId, recordingError);
-            }
-        });
+                String outcome = exception instanceof InsufficientFundException || exception instanceof AccountNotFoundException || exception instanceof ValidationException ? "REJECTED" : "FAILED";
 
-        logger.info("Amount transferred successfully. From: {}, To: {}, Amount: {}", fromAccount, toAccount, value);
+                try {
+                    String validSource = accountRepository.findByNumber(fromAccount).isPresent() ? fromAccount : null;
+                    String validDestination = accountRepository.findByNumber(toAccount).isPresent() ? toAccount : null;
+                    Transaction failedTransaction = createTransaction(transactionId, validSource, validDestination, value, note, Type.TRANSFER, idempotencyKey, outcome);
+                    recordFailedTransaction(failedTransaction, outcome, message.isBlank() ? "Unknown transfer error" : message);
+                } catch (Exception recordingError) {
+                    logger.error("Could not prepare transfer failure record. Transaction ID: {}", transactionId, recordingError);
+                }
+            });
+
+            logger.info("transactionId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=SUCCESS durationMs={}",
+                    transactionId, fromAccount, toAccount, getDurationMillis(startTime));
+        } catch (RuntimeException e) {
+            logTransactionFailure(transactionId, fromAccount + "->" + toAccount, "TRANSFER", startTime, e);
+            throw e;
+        }
     }
 
     @Override
@@ -272,7 +303,7 @@ public class BankServiceImpl implements BankService {
     private Account getLockedAccount(Connection connection, String accountNumber) throws SQLException {
         Optional<Account> account = accountRepository.findByNumberForUpdate(connection, accountNumber);
         if (account.isEmpty()) {
-            logger.warn("Failed to find account: {}", accountNumber);
+            logger.warn("Account lookup failed. Account: {}", accountNumber);
             throw new AccountNotFoundException("Account not found: " + accountNumber);
         }
         return account.get();
@@ -321,6 +352,13 @@ public class BankServiceImpl implements BankService {
         }
     }
 
+    private boolean isIdempotencyError(String message) {
+        return message.contains("previously rejected")
+                || message.contains("previously failed")
+                || message.contains("already been used")
+                || message.contains("Idempotency key is required");
+    }
+
     private Transaction createTransaction(String transactionId, String sourceAccount, String destinationAccount, BigDecimal amount, String note, Type type, String idempotencyKey, String status) {
         String accountNumber = sourceAccount != null ? sourceAccount : destinationAccount;
         return new Transaction(transactionId, idempotencyKey, accountNumber, sourceAccount, destinationAccount, amount, LocalDateTime.now(), note, type, status);
@@ -333,7 +371,7 @@ public class BankServiceImpl implements BankService {
                 operation.execute(connection);
                 connection.commit();
             } catch (Exception e) {
-                logger.error("Transaction failed. Rolling back changes.", e);
+                logger.error("Transaction processing failed. Rolling back changes.", e);
                 try {
                     connection.rollback();
                 } catch (SQLException rollbackError) {
@@ -359,7 +397,8 @@ public class BankServiceImpl implements BankService {
                 }
                 transactionAuditRepository.save(connection, transaction.getId(), outcome, reason);
                 connection.commit();
-                logger.info("Transaction outcome recorded. ID: {}, Status: {}", transaction.getId(), outcome);
+                logger.info("transactionId={} result={} outcomeRecord=RECORDED",
+                        transaction.getId(), outcome);
             } catch (Exception e) {
                 connection.rollback();
                 throw e;
@@ -367,6 +406,29 @@ public class BankServiceImpl implements BankService {
         } catch (Exception e) {
             logger.error("Unable to record transaction outcome. ID: {}", transaction.getId(), e);
         }
+    }
+
+    private void logTransactionFailure(String transactionId, String account, String operation, long startTime, Exception exception) {
+        String category = getErrorCategory(exception);
+        logger.error("transactionId={} account={} operation={} result=FAILED errorCategory={} durationMs={} message={}",
+                transactionId, account, operation, category, getDurationMillis(startTime), exception.getMessage(), exception);
+    }
+
+    private String getErrorCategory(Throwable exception) {
+        Throwable cause = exception;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+
+        if (cause instanceof InsufficientFundException) return "INSUFFICIENT_FUNDS";
+        if (cause instanceof AccountNotFoundException) return "ACCOUNT_NOT_FOUND";
+        if (cause instanceof ValidationException) return "VALIDATION_ERROR";
+        if (cause instanceof SQLException) return "DATABASE_ERROR";
+        return "INTERNAL_ERROR";
+    }
+
+    private long getDurationMillis(long startTime) {
+        return (System.nanoTime() - startTime) / 1_000_000;
     }
 
     @FunctionalInterface
