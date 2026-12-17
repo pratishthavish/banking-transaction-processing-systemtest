@@ -3,7 +3,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const recentTransactions = document.getElementById("recentTransactions");
 
     try {
-        const accountsResponse = await fetch("/api/accounts");
+        // Load account data.
+        const accountsResponse = await fetch("/api/accounts", {
+            credentials: "same-origin"
+        });
+
+        if (accountsResponse.status === 401) {
+            window.location.replace("login.html");
+            return;
+        }
 
         if (!accountsResponse.ok) {
             throw new Error("Unable to retrieve accounts.");
@@ -15,31 +23,21 @@ document.addEventListener("DOMContentLoaded", async () => {
             accounts.map(account => account.email?.toLowerCase()).filter(Boolean)
         ).size;
 
-        const transactionResponses = await Promise.all(
-            accounts.map(account =>
-                fetch(`/api/accounts/${encodeURIComponent(account.accountNo)}/transactions`)
-            )
-        );
-
-        if (transactionResponses.some(response => !response.ok)) {
-            throw new Error("Unable to retrieve transactions.");
-        }
-
-        const transactionLists = await Promise.all(
-            transactionResponses.map(response => response.json())
-        );
-
-        const transactionsMap = new Map();
-
-        transactionLists.flat().forEach(transaction => {
-            transactionsMap.set(transaction.id, transaction);
+        // Load the 10 most recent transactions using one request.
+        const transactionsResponse = await fetch("/api/admin/recent-transactions", {
+            credentials: "same-origin"
         });
 
-        const transactions = Array.from(transactionsMap.values());
+        if (transactionsResponse.status === 401) {
+            window.location.replace("login.html");
+            return;
+        }
 
-        transactions.sort((a, b) =>
-            new Date(b.timestamp) - new Date(a.timestamp)
-        );
+        if (!transactionsResponse.ok) {
+            throw new Error("Unable to retrieve recent transactions.");
+        }
+
+        const transactions = await transactionsResponse.json();
 
         updateOverview(accounts.length, customerCount, transactions);
         updateActivity(transactions);
@@ -47,13 +45,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     } catch (error) {
         console.error("Dashboard loading error:", error);
+
         recentTransactions.innerHTML =
-            '<tr><td colspan="5">Unable to load recent transactions.</td></tr>';
+            '<tr><td colspan="5">Unable to load dashboard data.</td></tr>';
     }
 
     function updateOverview(accountCount, customerCount, transactions) {
         const failedCount = transactions.filter(
-            transaction => transaction.status === "FAILED" ||
+            transaction =>
+                transaction.status === "FAILED" ||
                 transaction.status === "REJECTED"
         ).length;
 
@@ -80,9 +80,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             .filter(transaction => transaction.type === "TRANSFER")
             .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
 
-        document.getElementById("totalDeposits").textContent = formatCurrency(totalDeposits);
-        document.getElementById("totalWithdrawals").textContent = formatCurrency(totalWithdrawals);
-        document.getElementById("totalTransfers").textContent = formatCurrency(totalTransfers);
+        document.getElementById("totalDeposits").textContent =
+            formatCurrency(totalDeposits);
+
+        document.getElementById("totalWithdrawals").textContent =
+            formatCurrency(totalWithdrawals);
+
+        document.getElementById("totalTransfers").textContent =
+            formatCurrency(totalTransfers);
     }
 
     function renderRecentTransactions(transactions) {

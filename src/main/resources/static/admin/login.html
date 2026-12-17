@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="../css/style.css">
 </head>
 <body class="login-page">
-
 <header class="login-header">
     <div class="brand">
         <div class="brand-icon">B</div>
@@ -18,10 +17,8 @@
 </header>
 
 <main class="login-container">
-
     <section class="login-card auth-card">
         <div class="login-icon admin-icon">♙</div>
-
         <p class="eyebrow">ADMINISTRATION PORTAL</p>
         <h2>Admin Login</h2>
         <p class="auth-description">
@@ -29,13 +26,13 @@
         </p>
 
         <form id="adminLoginForm">
-
             <div class="form-group">
-                <label for="adminEmail">Admin Email</label>
+                <label for="adminUsername">Admin Username</label>
                 <input
-                        type="email"
-                        id="adminEmail"
-                        placeholder="Enter your admin email"
+                        type="text"
+                        id="adminUsername"
+                        placeholder="Enter your admin username"
+                        autocomplete="username"
                         required
                 >
             </div>
@@ -46,29 +43,86 @@
                         type="password"
                         id="adminPassword"
                         placeholder="Enter your password"
+                        autocomplete="current-password"
                         required
                 >
             </div>
 
-            <button type="submit" class="login-button admin-button">
+            <button type="submit" class="login-button admin-button" id="loginButton">
                 Sign In
             </button>
-
         </form>
 
-        <p id="loginMessage" class="login-message"></p>
+        <p id="loginMessage" class="login-message" role="status"></p>
 
         <p class="auth-note">
             Authorized administrators only.
         </p>
     </section>
-
 </main>
 
 <footer class="login-footer">
     <p>© 2026 NG Bank. All rights reserved.</p>
     <p>Secure Banking • Reliable Transactions • Trusted Service</p>
 </footer>
-<script src="../js/common.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const loginForm = document.getElementById("adminLoginForm");
+        const usernameInput = document.getElementById("adminUsername");
+        const passwordInput = document.getElementById("adminPassword");
+        const loginMessage = document.getElementById("loginMessage");
+        const loginButton = document.getElementById("loginButton");
+
+        // Redirect if an admin session already exists.
+        fetch("/api/admin/session", {
+            method: "GET",
+            credentials: "same-origin"
+        }).then(response => {
+            if (response.ok) {
+                window.location.replace("/admin/dashboard.html");
+            }
+        }).catch(() => {});
+
+        loginForm.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+
+            loginMessage.textContent = "";
+            loginButton.disabled = true;
+            loginButton.textContent = "Signing In...";
+
+            try {
+                const response = await fetch("/api/admin/login", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    loginMessage.textContent = result.message || "Login failed.";
+                    return;
+                }
+
+                loginMessage.textContent = "Login successful. Redirecting...";
+                window.location.replace("/admin/dashboard.html");
+
+            } catch (error) {
+                loginMessage.textContent = "Unable to connect to the server. Please try again.";
+            } finally {
+                loginButton.disabled = false;
+                loginButton.textContent = "Sign In";
+                passwordInput.value = "";
+            }
+        });
+    });
+</script>
 </body>
 </html>

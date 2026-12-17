@@ -7,6 +7,11 @@
     <title>Admin Dashboard | NG Bank</title>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/admin.css">
+    <style>
+        body {
+            visibility: hidden;
+        }
+    </style>
 </head>
 <body class="admin-layout">
 
@@ -27,7 +32,7 @@
     </nav>
 
     <div class="sidebar-bottom">
-        <a href="../index.html">↪ Logout</a>
+        <a href="#" id="adminLogout">↪ Logout</a>
     </div>
 </aside>
 
@@ -59,7 +64,6 @@
         </div>
 
         <div class="stats-grid">
-
             <div class="stat-card">
                 <div class="stat-icon blue">♙</div>
                 <p>Total Customers</p>
@@ -87,7 +91,6 @@
                 <h2 id="failedTransactions">0</h2>
                 <small>Failed or rejected transactions</small>
             </div>
-
         </div>
 
         <section class="dashboard-panel">
@@ -135,7 +138,6 @@
                         <th>Status</th>
                     </tr>
                     </thead>
-
                     <tbody id="recentTransactions">
                     <tr>
                         <td colspan="5">Loading recent transactions...</td>
@@ -163,10 +165,43 @@
         </section>
 
     </section>
-
 </main>
 
-<script src="../js/dashboard.js"></script>
+<script>
+    (async function protectAdminDashboard() {
+        try {
+            const response = await fetch("/api/admin/session", {
+                method: "GET",
+                credentials: "same-origin"
+            });
+
+            if (!response.ok) {
+                window.location.replace("login.html");
+                return;
+            }
+
+            document.body.style.visibility = "visible";
+
+        } catch (error) {
+            window.location.replace("login.html");
+        }
+    })();
+
+    document.getElementById("adminLogout").addEventListener("click", async function(event) {
+        event.preventDefault();
+
+        try {
+            await fetch("/api/admin/logout", {
+                method: "POST",
+                credentials: "same-origin"
+            });
+        } finally {
+            window.location.replace("login.html");
+        }
+    });
+</script>
+
+<script src="dashboard.js"></script>
 <script src="../js/common.js"></script>
 </body>
 </html>
