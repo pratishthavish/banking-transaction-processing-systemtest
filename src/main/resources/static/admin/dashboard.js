@@ -23,7 +23,23 @@ document.addEventListener("DOMContentLoaded", async () => {
             accounts.map(account => account.email?.toLowerCase()).filter(Boolean)
         ).size;
 
-        // Load the 10 most recent transactions using one request.
+        // Load overall transaction summary.
+        const summaryResponse = await fetch("/api/admin/transaction-summary", {
+            credentials: "same-origin"
+        });
+
+        if (summaryResponse.status === 401) {
+            window.location.replace("login.html");
+            return;
+        }
+
+        if (!summaryResponse.ok) {
+            throw new Error("Unable to retrieve transaction summary.");
+        }
+
+        const summary = await summaryResponse.json();
+
+        // Load the 10 most recent transactions.
         const transactionsResponse = await fetch("/api/admin/recent-transactions", {
             credentials: "same-origin"
         });
@@ -39,8 +55,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const transactions = await transactionsResponse.json();
 
-        updateOverview(accounts.length, customerCount, transactions);
-        updateActivity(transactions);
+        updateOverview(accounts.length, customerCount, summary);
         renderRecentTransactions(transactions.slice(0, 5));
 
     } catch (error) {
@@ -50,44 +65,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             '<tr><td colspan="5">Unable to load dashboard data.</td></tr>';
     }
 
-    function updateOverview(accountCount, customerCount, transactions) {
-        const failedCount = transactions.filter(
-            transaction =>
-                transaction.status === "FAILED" ||
-                transaction.status === "REJECTED"
-        ).length;
+    function updateOverview(accountCount, customerCount, summary) {
+        const failedCount =
+            Number(summary.failedTransactions || 0) +
+            Number(summary.rejectedTransactions || 0);
 
         document.getElementById("totalCustomers").textContent = customerCount;
         document.getElementById("totalAccounts").textContent = accountCount;
-        document.getElementById("totalTransactions").textContent = transactions.length;
+        document.getElementById("totalTransactions").textContent =
+            Number(summary.totalTransactions || 0);
         document.getElementById("failedTransactions").textContent = failedCount;
-    }
-
-    function updateActivity(transactions) {
-        const successfulTransactions = transactions.filter(
-            transaction => transaction.status === "SUCCESS"
-        );
-
-        const totalDeposits = successfulTransactions
-            .filter(transaction => transaction.type === "DEPOSIT")
-            .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
-
-        const totalWithdrawals = successfulTransactions
-            .filter(transaction => transaction.type === "WITHDRAW")
-            .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
-
-        const totalTransfers = successfulTransactions
-            .filter(transaction => transaction.type === "TRANSFER")
-            .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
-
-        document.getElementById("totalDeposits").textContent =
-            formatCurrency(totalDeposits);
-
-        document.getElementById("totalWithdrawals").textContent =
-            formatCurrency(totalWithdrawals);
-
-        document.getElementById("totalTransfers").textContent =
-            formatCurrency(totalTransfers);
     }
 
     function renderRecentTransactions(transactions) {
@@ -103,12 +90,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             const row = document.createElement("tr");
 
             row.innerHTML = `
-                <td>${escapeHTML(transaction.id)}</td>
-                <td>${escapeHTML(transaction.accountNumber)}</td>
-                <td>${escapeHTML(transaction.type)}</td>
-                <td>${formatCurrency(transaction.amount)}</td>
-                <td><span class="status ${getStatusClass(transaction.status)}">${escapeHTML(transaction.status)}</span></td>
-            `;
+<td>${escapeHTML(transaction.id)}</td>
+<td>${escapeHTML(transaction.accountNumber)}</td>
+<td>${escapeHTML(transaction.type)}</td>
+<td>${formatCurrency(transaction.amount)}</td>
+<td><span class="status ${getStatusClass(transaction.status)}">${escapeHTML(transaction.status)}</span></td>
+    `;
 
             recentTransactions.appendChild(row);
         });
