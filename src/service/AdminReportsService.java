@@ -2,10 +2,14 @@
 package service;
 
 import repository.AdminReportsRepository;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class AdminReportsService {
+
+    private static final int DAILY_REPORT_PAGE_SIZE = 100;
 
     private final AdminReportsRepository repository = new AdminReportsRepository();
 
@@ -17,8 +21,53 @@ public class AdminReportsService {
         return repository.findFailureReasons();
     }
 
-    public List<Map<String, Object>> getDailyTransactions() {
-        return repository.findDailyTransactions();
+    public List<Map<String, Object>> getAllFailedTransactions() {
+        return repository.findAllFailedTransactions();
+    }
+
+    public List<Map<String, Object>> getTransactionsByFailureReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Failure reason is required");
+        }
+        return repository.findTransactionsByFailureReason(reason.trim());
+    }
+
+    public List<Map<String, Object>> getDailyTransactions(
+            String type,
+            Timestamp beforeTimestamp,
+            String beforeId
+    ) {
+        if (type == null || type.isBlank()) {
+            type = "ALL";
+        }
+
+        type = type.trim().toUpperCase();
+
+        if (!type.equals("ALL")
+                && !type.equals("DEPOSIT")
+                && !type.equals("WITHDRAW")
+                && !type.equals("TRANSFER")) {
+            throw new IllegalArgumentException("Invalid transaction type");
+        }
+
+        if ((beforeTimestamp == null) != (beforeId == null)) {
+            throw new IllegalArgumentException("Invalid pagination cursor");
+        }
+
+        if (beforeId != null) {
+            try {
+                UUID.fromString(beforeId);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid transaction ID cursor");
+            }
+        }
+
+        return repository.findDailyTransactions(
+                type,
+                beforeTimestamp,
+                beforeId,
+                DAILY_REPORT_PAGE_SIZE
+        );
     }
 
     public List<Map<String, Object>> getAccountsAboveThreshold(int minimum) {

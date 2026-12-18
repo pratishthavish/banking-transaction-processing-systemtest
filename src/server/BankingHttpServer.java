@@ -1,4 +1,3 @@
-
 package server;
 
 import auth.AdminSessionManager;
@@ -24,16 +23,24 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import domain.Account;
+import repository.AccountRepository;
 
 public class BankingHttpServer {
-
+    private final AccountRepository accountRepository = new AccountRepository();
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -385,12 +392,67 @@ public class BankingHttpServer {
             }
         });
 
+        // CUSTOMER ACCOUNT DETAILS - AUTHENTICATED CUSTOMER ONLY
+        server.createContext("/api/customer/account", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of(
+                            "success", false,
+                            "message", "Method not allowed"
+                    ));
+                    return;
+                }
+
+                String accountNumber = getAuthenticatedCustomer(exchange);
+
+                if (accountNumber == null) {
+                    sendJson(exchange, 401, Map.of(
+                            "success", false,
+                            "message", "Authentication required"
+                    ));
+                    return;
+                }
+
+                var account = accountRepository.findByNumber(accountNumber)
+                        .orElse(null);
+
+                if (account == null) {
+                    sendJson(exchange, 404, Map.of(
+                            "success", false,
+                            "message", "Account not found"
+                    ));
+                    return;
+                }
+
+                sendJson(exchange, 200, Map.of(
+                        "success", true,
+                        "accountNumber", account.getAccountNo(),
+                        "accountType", account.getAccountType(),
+                        "balance", account.getBalance(),
+                        "status", account.getStatus()
+                ));
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of(
+                        "success", false,
+                        "message", "Unable to retrieve account details"
+                ));
+            } finally {
+                exchange.close();
+            }
+        });
+
         // CUSTOMER LOGOUT
         server.createContext("/api/customer/logout", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("POST")) {
                     exchange.getResponseHeaders().set("Allow", "POST");
-                    sendJson(exchange, 405, Map.of("success", false, "message", "Method not allowed"));
+                    sendJson(exchange, 405, Map.of(
+                            "success", false,
+                            "message", "Method not allowed"
+                    ));
                     return;
                 }
 
@@ -528,6 +590,77 @@ public class BankingHttpServer {
             }
         });
 
+        // ALL FAILED AND REJECTED TRANSACTIONS - ADMIN ONLY
+        server.createContext("/api/admin/reports/failed-transactions/all", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                sendJson(exchange, 200, adminReportsService.getAllFailedTransactions());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of(
+                        "error", "Unable to retrieve all failed transactions"
+                ));
+            } finally {
+                exchange.close();
+            }
+        });
+
+        server.createContext("/api/admin/reports/failed-transactions/details", exchange -> {
+            try {
+                if (!exchange.getRequestMethod().equals("GET")) {
+                    exchange.getResponseHeaders().set("Allow", "GET");
+                    sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+                    return;
+                }
+
+                if (!requireAdmin(exchange)) return;
+
+                String query = exchange.getRequestURI().getRawQuery();
+                String reason = null;
+
+                if (query != null) {
+                    for (String parameter : query.split("&")) {
+                        String[] parts = parameter.split("=", 2);
+                        if (parts.length == 2 && parts[0].equals("reason")) {
+                            reason = URLDecoder.decode(
+                                    parts[1], StandardCharsets.UTF_8
+                            );
+                            break;
+                        }
+                    }
+                }
+
+                if (reason == null || reason.isBlank()) {
+                    sendJson(exchange, 400, Map.of("error", "Failure reason is required"));
+                    return;
+                }
+
+                sendJson(
+                        exchange,
+                        200,
+                        adminReportsService.getTransactionsByFailureReason(reason)
+                );
+
+            } catch (IllegalArgumentException e) {
+                sendJson(exchange, 400, Map.of("error", e.getMessage()));
+            } catch (Exception e) {
+                e.printStackTrace();
+                sendJson(exchange, 500, Map.of(
+                        "error", "Unable to retrieve failed transaction details"
+                ));
+            } finally {
+                exchange.close();
+            }
+        });
+
         // ADMIN REPORTS
         server.createContext("/api/admin/reports/top-accounts", exchange -> {
             try {
@@ -549,6 +682,7 @@ public class BankingHttpServer {
             }
         });
 
+        // INDIVIDUAL TRANSACTION DETAILS - ADMIN ONLY
         server.createContext("/api/admin/reports/daily-transactions", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -559,8 +693,46 @@ public class BankingHttpServer {
 
                 if (!requireAdmin(exchange)) return;
 
-                sendJson(exchange, 200, adminReportsService.getDailyTransactions());
+                Map<String, String> params = new HashMap<>();
+                String query = exchange.getRequestURI().getRawQuery();
 
+                if (query != null && !query.isBlank()) {
+                    for (String param : query.split("&")) {
+                        String[] parts = param.split("=", 2);
+                        String key = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
+                        String value = parts.length > 1
+                                ? URLDecoder.decode(parts[1], StandardCharsets.UTF_8)
+                                : "";
+                        params.put(key, value);
+                    }
+                }
+
+                String type = params.getOrDefault("type", "ALL");
+                String timestampValue = params.get("beforeTimestamp");
+                String beforeId = params.get("beforeId");
+
+                Timestamp beforeTimestamp = null;
+
+                if (timestampValue != null && !timestampValue.isBlank()) {
+                    try {
+                        beforeTimestamp = Timestamp.valueOf(
+                                OffsetDateTime.parse(timestampValue).toLocalDateTime()
+                        );
+                    } catch (DateTimeParseException e) {
+                        beforeTimestamp = Timestamp.valueOf(
+                                LocalDateTime.parse(timestampValue.replace(" ", "T"))
+                        );
+                    }
+                }
+
+                sendJson(exchange, 200, adminReportsService.getDailyTransactions(
+                        type,
+                        beforeTimestamp,
+                        beforeId
+                ));
+
+            } catch (IllegalArgumentException e) {
+                sendJson(exchange, 400, Map.of("error", e.getMessage()));
             } catch (Exception e) {
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of("error", "Unable to retrieve daily transactions"));
@@ -569,6 +741,7 @@ public class BankingHttpServer {
             }
         });
 
+        // THRESHOLD ACCOUNTS REPORT
         server.createContext("/api/admin/reports/threshold-accounts", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -603,6 +776,7 @@ public class BankingHttpServer {
             }
         });
 
+        // CUSTOMERS REPORT
         server.createContext("/api/admin/reports/customers", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -623,6 +797,7 @@ public class BankingHttpServer {
             }
         });
 
+        // CUSTOMER HISTORY REPORT
         server.createContext("/api/admin/reports/customer-history", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -641,7 +816,7 @@ public class BankingHttpServer {
                         String[] parts = parameter.split("=", 2);
 
                         if (parts.length == 2 && parts[0].equals("email")) {
-                            email = java.net.URLDecoder.decode(
+                            email = URLDecoder.decode(
                                     parts[1], StandardCharsets.UTF_8
                             );
                             break;

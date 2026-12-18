@@ -7,22 +7,56 @@
     <title>Reports & Analytics | NG Bank</title>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/admin.css">
+    <style>
+        .report-toggle-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            line-height: 1.2;
+        }
+        .report1-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+        }
+        .report-filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+        .report-filter-actions select {
+            min-width: 150px;
+        }
+        .report3-filter-actions,
+        .report4-filter-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            width: 100%;
+        }
+        .report3-filter-actions select {
+            align-self: flex-start;
+        }
+        .report3-filter-actions .report-toggle-btn,
+        .report4-filter-actions .report-toggle-btn {
+            align-self: flex-end;
+        }
+    </style>
 </head>
 <body class="admin-layout">
-
 <aside class="admin-sidebar">
     <div class="sidebar-brand">
         <div class="brand-icon">B</div>
         <span>NG Bank</span>
     </div>
-
     <p class="sidebar-label">MAIN MENU</p>
-
     <nav class="sidebar-nav">
         <a href="dashboard.html">▦ Dashboard</a>
         <a href="reports.html" class="active">▤ Reports & Analytics</a>
     </nav>
-
     <div class="sidebar-bottom">
         <a href="../index.html">↪ Logout</a>
     </div>
@@ -52,37 +86,47 @@
             <span class="live-label">LIVE DATA</span>
         </div>
 
+        <!-- REPORT 1: TOP ACCOUNTS -->
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div>
                     <h2>1. Top 10 Accounts by Transaction Volume</h2>
                     <p>Accounts ranked by number of transactions.</p>
                 </div>
-                <button type="button" class="report-button" id="exportTopAccountsBtn">Export CSV</button>
+                <div class="report1-actions">
+                    <button type="button" class="report-button" id="exportTopAccountsBtn">Export CSV</button>
+                    <button type="button" class="report-button report-toggle-btn"
+                            data-target="report1Details"
+                            aria-controls="report1Details"
+                            aria-expanded="true">Hide</button>
+                </div>
             </div>
-            <div class="table-wrapper">
-                <table class="admin-table">
-                    <thead>
-                    <tr>
-                        <th>Rank</th>
-                        <th>Account Number</th>
-                        <th>Customer</th>
-                        <th>Transaction Count</th>
-                        <th>Total Amount</th>
-                    </tr>
-                    </thead>
-                    <tbody id="topAccountsBody">
-                    <tr><td colspan="5">Loading report...</td></tr>
-                    </tbody>
-                </table>
+            <div id="report1Details">
+                <div class="table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Account Number</th>
+                            <th>Customer</th>
+                            <th>Transaction Count</th>
+                            <th>Total Amount</th>
+                        </tr>
+                        </thead>
+                        <tbody id="topAccountsBody">
+                        <tr><td colspan="5">Loading report...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
+        <!-- REPORT 2: FAILED AND REJECTED TRANSACTIONS -->
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div>
                     <h2>2. Failed and Rejected Transactions</h2>
-                    <p>View the combined count of failed and rejected transactions.</p>
+                    <p>Click a failure reason to view its individual transactions.</p>
                 </div>
                 <button type="button" class="report-button" id="exportFailureReportBtn">Export CSV</button>
             </div>
@@ -93,34 +137,82 @@
                     <small>Transactions</small>
                 </div>
             </div>
+            <div id="failureDetailsSection" style="display: block; margin-top: 24px;">
+                <div class="panel-heading">
+                    <div>
+                        <h3 id="failureDetailsTitle">Transaction Details</h3>
+                        <p id="failureDetailsSubtitle">Individual failed and rejected transactions.</p>
+                    </div>
+                    <button type="button" class="report-button report-toggle-btn" id="closeFailureDetailsBtn">
+                        Hide
+                    </button>
+                </div>
+                <div class="table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Account Number</th>
+                            <th>Transaction Type</th>
+                            <th>Amount</th>
+                            <th>Date &amp; Time</th>
+                            <th>Status</th>
+                            <th>Reason</th>
+                        </tr>
+                        </thead>
+                        <tbody id="failureDetailsBody">
+                        <tr><td colspan="7">Select a failure reason to view transactions.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
+        <!-- REPORT 3: DAILY TRANSACTION AMOUNT BY TYPE -->
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div>
                     <h2>3. Daily Transaction Amount by Type</h2>
-                    <p>Compare daily deposits, withdrawals and transfers.</p>
+                    <p>View daily deposit, withdrawal and transfer amounts, including the total transaction amount for each day.</p>
                 </div>
                 <button type="button" class="report-button" id="exportDailyTransactionsBtn">Export CSV</button>
             </div>
-            <div class="table-wrapper">
-                <table class="admin-table">
-                    <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Deposits</th>
-                        <th>Withdrawals</th>
-                        <th>Transfers</th>
-                        <th>Total Amount</th>
-                    </tr>
-                    </thead>
-                    <tbody id="dailyTransactionsBody">
-                    <tr><td colspan="5">Loading report...</td></tr>
-                    </tbody>
-                </table>
+            <div class="report-filter">
+                <label for="dailyTransactionType">Filter by Transaction Type</label>
+                <div class="report3-filter-actions">
+                    <select id="dailyTransactionType">
+                        <option value="ALL">All Types</option>
+                        <option value="DEPOSIT">Deposits</option>
+                        <option value="WITHDRAW">Withdrawals</option>
+                        <option value="TRANSFER">Transfers</option>
+                    </select>
+                    <button type="button" class="report-button report-toggle-btn"
+                            data-target="report3Details"
+                            aria-controls="report3Details"
+                            aria-expanded="true">Hide</button>
+                </div>
+            </div>
+            <div id="report3Details">
+                <div class="table-wrapper">
+                    <table class="admin-table">
+                        <thead id="dailyTableHead">
+                        <tr>
+                            <th>Date &amp; Time</th>
+                            <th>Transaction ID</th>
+                            <th>Account Number(s)</th>
+                            <th>Transaction Type</th>
+                            <th>Amount (INR)</th>
+                        </tr>
+                        </thead>
+                        <tbody id="dailyTransactionsBody">
+                        <tr><td colspan="5">Loading transactions...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
+        <!-- REPORT 4: ACCOUNTS ABOVE THRESHOLD -->
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div>
@@ -132,24 +224,33 @@
             <div class="report-filter">
                 <label for="minimumTransactions">Minimum Transaction Count (N)</label>
                 <input type="number" id="minimumTransactions" min="1" value="1" placeholder="Enter minimum count">
-                <button type="button" class="report-button" id="filterAccounts">Apply Filter</button>
+                <div class="report4-filter-actions">
+                    <button type="button" class="report-button" id="filterAccounts">Apply Filter</button>
+                    <button type="button" class="report-button report-toggle-btn"
+                            data-target="report4Details"
+                            aria-controls="report4Details"
+                            aria-expanded="true">Hide</button>
+                </div>
             </div>
-            <div class="table-wrapper">
-                <table class="admin-table">
-                    <thead>
-                    <tr>
-                        <th>Account Number</th>
-                        <th>Customer Name</th>
-                        <th>Transaction Count</th>
-                    </tr>
-                    </thead>
-                    <tbody id="accountsThresholdBody">
-                    <tr><td colspan="3">Loading report...</td></tr>
-                    </tbody>
-                </table>
+            <div id="report4Details">
+                <div class="table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Account Number</th>
+                            <th>Customer Name</th>
+                            <th>Transaction Count</th>
+                        </tr>
+                        </thead>
+                        <tbody id="accountsThresholdBody">
+                        <tr><td colspan="3">Loading report...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
+        <!-- REPORT 5: CUSTOMER TRANSACTION HISTORY -->
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div>
@@ -163,24 +264,30 @@
                 <select id="customerSelect">
                     <option value="">Loading customers...</option>
                 </select>
-                <button type="button" class="report-button" id="viewHistory">View History</button>
+                <div class="report-filter-actions">
+                    <button type="button" class="report-button" id="viewHistory"
+                            aria-controls="report5Details"
+                            aria-expanded="false">View History</button>
+                </div>
             </div>
-            <div class="table-wrapper">
-                <table class="admin-table">
-                    <thead>
-                    <tr>
-                        <th>Transaction ID</th>
-                        <th>Account Number</th>
-                        <th>Transaction Type</th>
-                        <th>Amount</th>
-                        <th>Date & Time</th>
-                        <th>Status</th>
-                    </tr>
-                    </thead>
-                    <tbody id="customerHistoryBody">
-                    <tr><td colspan="6">Select a customer to view history.</td></tr>
-                    </tbody>
-                </table>
+            <div id="report5Details" hidden>
+                <div class="table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Account Number</th>
+                            <th>Transaction Type</th>
+                            <th>Amount</th>
+                            <th>Date &amp; Time</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="customerHistoryBody">
+                        <tr><td colspan="6">Select a customer to view history.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
     </section>
