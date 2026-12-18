@@ -35,13 +35,48 @@
 
         <section class="recent-transactions">
             <div class="section-heading">
-                <h2>Transaction History</h2>
+                <div>
+                    <h2>Transaction History</h2>
+                    <p id="statementAccount">Loading account details...</p>
+                </div>
+                <button type="button" id="refreshStatement">
+                    Refresh
+                </button>
             </div>
-            <p>Your transaction history will be displayed here when connected to the banking service.</p>
+
+            <div id="statementLoading">
+                Loading your transactions...
+            </div>
+
+            <div id="statementError" style="display:none; color:#d14b4b;">
+            </div>
+
+            <div id="statementEmpty" style="display:none;">
+                No transactions found for this account.
+            </div>
+
+            <div class="table-wrapper" id="statementTableWrapper"
+                 style="display:none;">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Date &amp; Time</th>
+                        <th>Type</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody id="statementTableBody"></tbody>
+                </table>
+            </div>
         </section>
     </main>
 </div>
+
 <script src="../js/common.js"></script>
 <script src="../js/customer.js"></script>
+<script src="../js/customer-statement.js"></script>
 </body>
 </html>

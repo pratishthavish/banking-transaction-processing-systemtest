@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,11 +37,89 @@
             <div class="section-heading">
                 <h2>Account Details</h2>
             </div>
-            <p>Customer account details are not currently available through this portal.</p>
+
+            <div id="accountLoading" class="customer-card">
+                <p>Loading your account details...</p>
+            </div>
+
+            <div id="accountDetails" class="customer-summary" hidden>
+                <div class="customer-card">
+                    <p>Account Number</p>
+                    <h2 id="accountNumber">-</h2>
+                    <span> Your registered bank account</span>
+                </div>
+
+                <div class="customer-card">
+                    <p>Available Balance</p>
+                    <h2 id="accountBalance">-</h2>
+                    <span>Current account balance</span>
+                </div>
+
+                <div class="customer-card">
+                    <p>Account Type</p>
+                    <h2 id="accountType">-</h2>
+                    <span>Registered account category</span>
+                </div>
+
+                <div class="customer-card">
+                    <p>Account Status</p>
+                    <h2 id="accountStatus">-</h2>
+                    <span>Current account status</span>
+                </div>
+            </div>
+
+            <div id="accountError" class="customer-card" hidden>
+                <p id="accountErrorMessage">Unable to retrieve account details.</p>
+            </div>
         </section>
     </main>
 </div>
+
 <script src="../js/common.js"></script>
 <script src="../js/customer.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", async function () {
+        const loading = document.getElementById("accountLoading");
+        const details = document.getElementById("accountDetails");
+        const error = document.getElementById("accountError");
+        const errorMessage = document.getElementById("accountErrorMessage");
+
+        try {
+            const response = await fetch("/api/customer/account", {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store"
+            });
+
+            const result = await response.json();
+
+            if (response.status === 401) {
+                window.location.replace("login.html");
+                return;
+            }
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to retrieve account details.");
+            }
+
+            document.getElementById("accountNumber").textContent = result.accountNumber;
+            document.getElementById("accountBalance").textContent =
+                formatCurrency(Number(result.balance));
+            document.getElementById("accountType").textContent = result.accountType;
+            document.getElementById("accountStatus").textContent = result.status;
+
+            loading.hidden = true;
+            details.hidden = false;
+
+        } catch (exception) {
+            console.error("Account details loading failed:", exception);
+            loading.hidden = true;
+            errorMessage.textContent = exception.message ||
+                "Unable to retrieve account details. Please try again.";
+            error.hidden = false;
+        }
+    });
+</script>
 </body>
 </html>
+```
