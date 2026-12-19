@@ -42,47 +42,43 @@ A Java-based banking transaction processing system built with PostgreSQL and JDB
 
 ```text
 banking-transaction-processing-system/
-│
-├── database/
-│   ├── schema.sql
-│   ├── seed.sql
-│   ├── reports.sql
-│   ├── query_analysis.md
-│   ├── query_analysis.txt
-│   └── performance_analysis.md
-│
-├── docs/
-│   ├── architecture.md
-│   ├── design-note.md
-│   ├── er_diagram.md
-│   └── sample_logs.log
-│
-├── src/
-│   ├── main/
-│   │   ├── java/
-│   │   │   ├── app/
-│   │   │   ├── config/
-│   │   │   ├── controller/
-│   │   │   ├── exception/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── security/
-│   │   │   ├── service/
-│   │   │   └── util/
-│   │   │
-│   │   └── resources/
-│   │       ├── logback.xml
-│   │       └── static/
-│   │
-│   └── test/
-│       └── java/
-│           ├── auth/
-│           ├── performance/
-│           └── service/
-│
-├── logs/
-├── pom.xml
-└── README.md
+|
+|-- database/
+|   |-- schema.sql
+|   |-- seed.sql
+|   |-- reports.sql
+|   |-- query_analysis.md
+|   |-- query_analysis.txt
+|   |-- performance_analysis.md
+|
+|-- docs/
+|   |-- architecture.md
+|   |-- design-note.md
+|   |-- er_diagram.md
+|   |-- sample_logs.log
+|
+|-- src/
+|   |-- app/
+|   |-- auth/
+|   |-- config/
+|   |-- controller/
+|   |-- exception/
+|   |-- model/
+|   |-- repository/
+|   |-- security/
+|   |-- server/
+|   |-- service/
+|   |-- util/
+|   |
+|   |-- test/
+|       |-- java/
+|           |-- auth/
+|           |-- performance/
+|           |-- service/
+|
+|-- logs/
+|-- pom.xml
+|-- README.md
 ```
 
 ## Prerequisites
@@ -105,51 +101,110 @@ mvn -version
 
 ### 1. Create the databases
 
-Open PostgreSQL or pgAdmin and execute:
+Start PostgreSQL and connect using pgAdmin or the PostgreSQL command line.
+
+Create the application and test databases:
 
 ```sql
 CREATE DATABASE banking_db;
 CREATE DATABASE banking_test_db;
 ```
 
+These commands are for first-time setup. If the databases already exist, do not create them again.
+
 ### 2. Configure database credentials
 
-Set the database password as an environment variable in PowerShell:
+In PowerShell, set the PostgreSQL password:
 
 ```powershell
 $env:DB_PASSWORD="your_postgresql_password"
 ```
 
-Replace the example value with your PostgreSQL password.
+Replace the example with your own PostgreSQL password. Do not commit real credentials to GitHub.
 
-### 3. Initialize the database
+The application uses the following environment variables:
 
-Connect to `banking_db` and execute the SQL files in this order:
+| Variable | Purpose | Default |
+|---|---|---|
+| `DB_PASSWORD` | PostgreSQL password | Required |
+| `DB_URL` | PostgreSQL JDBC connection URL | `jdbc:postgresql://localhost:5432/banking_db` |
+| `DB_POOL_SIZE` | Maximum HikariCP connection pool size | `20` |
+| `DB_MIN_IDLE` | Minimum idle connections | `2` |
+| `RAHUL_INITIAL_PIN` | Optional initial PIN for account `AC000001` | Not set |
+| `PRIYA_INITIAL_PIN` | Optional initial PIN for account `AC000002` | Not set |
 
-1. `database/schema.sql`
-2. `database/seed.sql`
+The application uses PostgreSQL user `postgres`.
 
-The schema creates the required tables, constraints, and indexes. The seed file inserts sample customers, accounts, and related data.
+### 3. Initialize the application database
 
-The test database should also be initialized using the schema required by the automated tests.
+From the project root, execute:
+
+```powershell
+psql -U postgres -h localhost -p 5432 -d banking_db -v ON_ERROR_STOP=1 -f ".\database\schema.sql"
+```
+
+Then load the sample data:
+
+```powershell
+psql -U postgres -h localhost -p 5432 -d banking_db -v ON_ERROR_STOP=1 -f ".\database\seed.sql"
+```
+
+The schema creates the required tables, constraints, and indexes. The seed file inserts sample customers, accounts, transactions, and related records.
+
+If `psql` is not available in PATH, use the full path to your PostgreSQL installation's `psql.exe`.
+
+### 4. Initialize the test database
+
+The automated tests use a separate database named `banking_test_db`.
+
+Execute the schema against that database:
+
+```powershell
+psql -U postgres -h localhost -p 5432 -d banking_test_db -v ON_ERROR_STOP=1 -f ".\database\schema.sql"
+```
+
+The Maven Surefire configuration automatically sets the test database URL to:
+
+```text
+jdbc:postgresql://localhost:5432/banking_test_db
+```
+
+The test database does not need the sample seed data unless a particular test requires it.
+
+## Creating the Administrator Account
+
+After initializing `banking_db` and configuring `DB_PASSWORD`, create an administrator account:
+
+```powershell
+mvn exec:java@create-admin
+```
+
+The application interactively asks for:
+
+- Admin username
+- Admin password (minimum 12 characters)
+
+The password is processed by the authentication service before storage. Do not put administrator credentials in source code or commit them to the repository.
+
+Create the administrator account only once for each database.
 
 ## Running the Application
 
 Open a terminal in the project directory.
 
-Compile the project:
+Compile the application:
 
 ```powershell
 mvn clean compile
 ```
 
-Run the application:
+Start the HTTP server:
 
 ```powershell
 mvn exec:java
 ```
 
-The HTTP server starts at:
+The server starts at:
 
 ```text
 http://localhost:8080
@@ -161,7 +216,20 @@ Health endpoint:
 http://localhost:8080/api/health
 ```
 
-The application uses environment-based database credentials. Configure the required database and demo authentication environment variables before running the application.
+The application uses `banking_db` by default. To use a different database, configure `DB_URL` before starting the application.
+
+### Optional: Configure demo customer PINs
+
+For first-time PIN setup, configure the optional environment variables before starting the application:
+
+```powershell
+$env:RAHUL_INITIAL_PIN="your_four_digit_pin"
+$env:PRIYA_INITIAL_PIN="your_four_digit_pin"
+```
+
+Each PIN must contain exactly four digits. These variables are optional. If they are not configured, initial PIN setup is skipped.
+
+The PIN setup is performed only if the account does not already have a configured PIN. Do not publish real PINs in this repository.
 
 ## Running Automated Tests
 
@@ -170,6 +238,8 @@ Execute the complete test suite:
 ```powershell
 mvn clean test
 ```
+
+Ensure `banking_test_db` has been initialized and `DB_PASSWORD` is set before running the tests.
 
 The tests cover:
 
@@ -189,7 +259,7 @@ database/reports.sql
 
 The reports include:
 
-1. Top 10 accounts by balance.
+1. Top 10 accounts by transaction volume.
 2. Failed and rejected transactions grouped by reason.
 3. Daily transaction amounts by transaction type.
 4. Accounts with transaction counts above a specified threshold.
