@@ -309,23 +309,23 @@ The benchmark measures execution time, average transaction latency, throughput, 
 
 ### Benchmark Results
 
-The following results were recorded using Java, PostgreSQL, JDBC, and HikariCP.
+The following results are from the latest benchmark run using Java 21, PostgreSQL, JDBC, and HikariCP. Each worker configuration processed 50,000 deposit transactions.
 
 | Worker Threads | Completed Transactions | Execution Time | Average Latency | Throughput |
 |---:|---:|---:|---:|---:|
-| 1 | 50,000 | 104.93 sec | 2.092 ms | 476.50 tx/sec |
-| 5 | 50,000 | 24.63 sec | 2.447 ms | 2,030.04 tx/sec |
-| 10 | 50,000 | 17.03 sec | 3.330 ms | 2,936.06 tx/sec |
-| 20 | 50,000 | 18.71 sec | 7.182 ms | 2,672.61 tx/sec |
+| 1 | 50,000 | 102.08 sec | 2.034 ms | 489.83 tx/sec |
+| 5 | 50,000 | 22.59 sec | 2.207 ms | 2,213.46 tx/sec |
+| 10 | 50,000 | 17.31 sec | 3.363 ms | 2,889.07 tx/sec |
+| 20 | 50,000 | 23.40 sec | 8.873 ms | 2,136.79 tx/sec |
 
 **Performance observations:**
 
-- All four configurations completed 50,000 transactions successfully.
-- The highest throughput was achieved with 10 worker threads at 2,936.06 transactions per second.
+- All four configurations completed 50,000 transactions.
+- The highest throughput was achieved with 10 worker threads at 2,889.07 transactions per second.
 - Increasing workers from 1 to 10 significantly improved throughput.
-- Throughput decreased at 20 workers, indicating additional concurrency and database contention overhead.
-- Average latency increased with higher worker counts.
-- The final account balance was INR 50,000.00 for every configuration, confirming transaction balance integrity.
+- Throughput decreased at 20 workers, indicating additional concurrency and database resource contention.
+- Average latency increased at higher worker counts.
+- The final account balance was INR 50,000.00 for every configuration, confirming that all expected deposits were reflected in the account balances.
 
 In this test environment, 10 worker threads provided the best measured throughput. Increasing concurrency beyond this point did not improve performance.
 
