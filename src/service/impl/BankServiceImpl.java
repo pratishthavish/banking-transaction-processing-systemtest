@@ -9,6 +9,9 @@ import domain.Transaction;
 import domain.Type;
 import exceptions.AccountNotFoundException;
 import exceptions.InsufficientFundException;
+import exceptions.InsufficientBalanceException;
+import exceptions.InvalidTransactionException;
+import exceptions.DuplicateTransactionException;
 import exceptions.ValidationException;
 import repository.AccountRepository;
 import repository.CustomerRepository;
@@ -56,12 +59,12 @@ public class BankServiceImpl implements BankService {
 
     private BigDecimal validateAmount(BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValidationException("Amount must be greater than zero");
+            throw new InvalidTransactionException("Amount must be greater than zero");
         }
         try {
             return amount.setScale(2);
         } catch (ArithmeticException e) {
-            throw new ValidationException("Amount cannot have more than 2 decimal places");
+            throw new InvalidTransactionException("Amount cannot have more than 2 decimal places");
         }
     }
 
@@ -123,15 +126,20 @@ public class BankServiceImpl implements BankService {
     public void deposit(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
         String transactionId = UUID.randomUUID().toString();
         long startTime = System.nanoTime();
-        BigDecimal value = validateAmount(amount);
 
         logger.info("transactionId={} account={} operation=DEPOSIT result=STARTED amount={}",
-                transactionId, accountNumber, value);
+                transactionId, accountNumber, amount);
 
         try {
+            BigDecimal value = validateAmount(amount);
+            String[] replayedTransactionId = {null};
+
             executeTransaction(connection -> {
                 Transaction existing = checkIdempotency(connection, idempotencyKey, null, accountNumber, value, note, Type.DEPOSIT);
-                if (existing != null) return;
+                if (existing != null) {
+                    replayedTransactionId[0] = existing.getId();
+                    return;
+                }
 
                 Account account = getLockedAccount(connection, accountNumber);
                 validateActiveAccount(account);
@@ -157,8 +165,13 @@ public class BankServiceImpl implements BankService {
                 }
             });
 
-            logger.info("transactionId={} account={} operation=DEPOSIT result=SUCCESS durationMs={}",
-                    transactionId, accountNumber, getDurationMillis(startTime));
+            if (replayedTransactionId[0] != null) {
+                logger.info("transactionId={} requestId={} account={} operation=DEPOSIT result=IDEMPOTENT_REPLAY durationMs={}",
+                        replayedTransactionId[0], transactionId, accountNumber, getDurationMillis(startTime));
+            } else {
+                logger.info("transactionId={} account={} operation=DEPOSIT result=SUCCESS durationMs={}",
+                        transactionId, accountNumber, getDurationMillis(startTime));
+            }
         } catch (RuntimeException e) {
             logTransactionFailure(transactionId, accountNumber, "DEPOSIT", startTime, e);
             throw e;
@@ -169,22 +182,27 @@ public class BankServiceImpl implements BankService {
     public void withdraw(String accountNumber, BigDecimal amount, String note, String idempotencyKey) {
         String transactionId = UUID.randomUUID().toString();
         long startTime = System.nanoTime();
-        BigDecimal value = validateAmount(amount);
 
         logger.info("transactionId={} account={} operation=WITHDRAW result=STARTED amount={}",
-                transactionId, accountNumber, value);
+                transactionId, accountNumber, amount);
 
         try {
+            BigDecimal value = validateAmount(amount);
+            String[] replayedTransactionId = {null};
+
             executeTransaction(connection -> {
                 Transaction existing = checkIdempotency(connection, idempotencyKey, accountNumber, null, value, note, Type.WITHDRAW);
-                if (existing != null) return;
+                if (existing != null) {
+                    replayedTransactionId[0] = existing.getId();
+                    return;
+                }
 
                 Account account = getLockedAccount(connection, accountNumber);
                 validateActiveAccount(account);
                 BigDecimal currentBalance = account.getBalance();
 
                 if (currentBalance.compareTo(value) < 0) {
-                    throw new InsufficientFundException("Insufficient balance");
+                    throw new InsufficientBalanceException("Insufficient balance");
                 }
 
                 BigDecimal newBalance = currentBalance.subtract(value);
@@ -209,8 +227,13 @@ public class BankServiceImpl implements BankService {
                 }
             });
 
-            logger.info("transactionId={} account={} operation=WITHDRAW result=SUCCESS durationMs={}",
-                    transactionId, accountNumber, getDurationMillis(startTime));
+            if (replayedTransactionId[0] != null) {
+                logger.info("transactionId={} requestId={} account={} operation=WITHDRAW result=IDEMPOTENT_REPLAY durationMs={}",
+                        replayedTransactionId[0], transactionId, accountNumber, getDurationMillis(startTime));
+            } else {
+                logger.info("transactionId={} account={} operation=WITHDRAW result=SUCCESS durationMs={}",
+                        transactionId, accountNumber, getDurationMillis(startTime));
+            }
         } catch (RuntimeException e) {
             logTransactionFailure(transactionId, accountNumber, "WITHDRAW", startTime, e);
             throw e;
@@ -219,21 +242,26 @@ public class BankServiceImpl implements BankService {
 
     @Override
     public void transfer(String fromAccount, String toAccount, BigDecimal amount, String note, String idempotencyKey) {
-        if (fromAccount == null || toAccount == null || fromAccount.equals(toAccount)) {
-            throw new ValidationException("Source and destination accounts should not be same.");
-        }
-
         String transactionId = UUID.randomUUID().toString();
         long startTime = System.nanoTime();
-        BigDecimal value = validateAmount(amount);
 
         logger.info("transactionId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=STARTED amount={}",
-                transactionId, fromAccount, toAccount, value);
+                transactionId, fromAccount, toAccount, amount);
 
         try {
+            if (fromAccount == null || toAccount == null || fromAccount.equals(toAccount)) {
+                throw new InvalidTransactionException("Source and destination accounts should not be same.");
+            }
+
+            BigDecimal value = validateAmount(amount);
+            String[] replayedTransactionId = {null};
+
             executeTransaction(connection -> {
                 Transaction existing = checkIdempotency(connection, idempotencyKey, fromAccount, toAccount, value, note, Type.TRANSFER);
-                if (existing != null) return;
+                if (existing != null) {
+                    replayedTransactionId[0] = existing.getId();
+                    return;
+                }
 
                 String firstAccount = fromAccount.compareTo(toAccount) < 0 ? fromAccount : toAccount;
                 String secondAccount = fromAccount.compareTo(toAccount) < 0 ? toAccount : fromAccount;
@@ -249,7 +277,7 @@ public class BankServiceImpl implements BankService {
 
                 BigDecimal sourceBalance = source.getBalance();
                 if (sourceBalance.compareTo(value) < 0) {
-                    throw new InsufficientFundException("Insufficient balance");
+                    throw new InsufficientBalanceException("Insufficient balance");
                 }
 
                 BigDecimal destinationBalance = destination.getBalance();
@@ -276,8 +304,13 @@ public class BankServiceImpl implements BankService {
                 }
             });
 
-            logger.info("transactionId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=SUCCESS durationMs={}",
-                    transactionId, fromAccount, toAccount, getDurationMillis(startTime));
+            if (replayedTransactionId[0] != null) {
+                logger.info("transactionId={} requestId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=IDEMPOTENT_REPLAY durationMs={}",
+                        replayedTransactionId[0], transactionId, fromAccount, toAccount, getDurationMillis(startTime));
+            } else {
+                logger.info("transactionId={} sourceAccount={} destinationAccount={} operation=TRANSFER result=SUCCESS durationMs={}",
+                        transactionId, fromAccount, toAccount, getDurationMillis(startTime));
+            }
         } catch (RuntimeException e) {
             logTransactionFailure(transactionId, fromAccount + "->" + toAccount, "TRANSFER", startTime, e);
             throw e;
@@ -311,13 +344,13 @@ public class BankServiceImpl implements BankService {
 
     private void validateActiveAccount(Account account) {
         if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
-            throw new ValidationException("Account is not active");
+            throw new InvalidTransactionException("Account is not active");
         }
     }
 
     private Transaction checkIdempotency(Connection connection, String idempotencyKey, String sourceAccount, String destinationAccount, BigDecimal amount, String note, Type type) throws SQLException {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new ValidationException("Idempotency key is required");
+            throw new InvalidTransactionException("Idempotency key is required");
         }
 
         transactionRepository.lockIdempotencyKey(connection, idempotencyKey);
@@ -334,7 +367,7 @@ public class BankServiceImpl implements BankService {
                 && Objects.equals(existing.getNote(), note);
 
         if (!sameRequest) {
-            throw new ValidationException("Idempotency key has already been used for a different request");
+            throw new DuplicateTransactionException("Idempotency key has already been used for a different request");
         }
 
         logger.info("Existing transaction found. ID: {}, Status: {}", existing.getId(), existing.getStatus());
@@ -344,11 +377,11 @@ public class BankServiceImpl implements BankService {
                 logger.info("Returning original successful transaction: {}", existing.getId());
                 return existing;
             case "REJECTED":
-                throw new ValidationException("This request was previously rejected. Original transaction ID: " + existing.getId());
+                throw new InvalidTransactionException("This request was previously rejected. Original transaction ID: " + existing.getId());
             case "FAILED":
-                throw new ValidationException("This request previously failed. Original transaction ID: " + existing.getId());
+                throw new InvalidTransactionException("This request previously failed. Original transaction ID: " + existing.getId());
             default:
-                throw new ValidationException("Unknown transaction status");
+                throw new InvalidTransactionException("Unknown transaction status");
         }
     }
 
@@ -408,11 +441,11 @@ public class BankServiceImpl implements BankService {
         }
     }
 
-
     private void logTransactionFailure(String transactionId, String account, String operation, long startTime, Exception exception) {
         String category = getErrorCategory(exception);
         String result = switch (category) {
-            case "INSUFFICIENT_FUNDS", "ACCOUNT_NOT_FOUND", "VALIDATION_ERROR" -> "REJECTED";
+            case "INSUFFICIENT_FUNDS", "ACCOUNT_NOT_FOUND", "VALIDATION_ERROR",
+                 "INVALID_TRANSACTION", "DUPLICATE_TRANSACTION" -> "REJECTED";
             default -> "FAILED";
         };
 
@@ -420,15 +453,16 @@ public class BankServiceImpl implements BankService {
                 transactionId, account, operation, result, category, getDurationMillis(startTime), exception.getMessage(), exception);
     }
 
-
     private String getErrorCategory(Throwable exception) {
         Throwable cause = exception;
         while (cause.getCause() != null && cause.getCause() != cause) {
             cause = cause.getCause();
         }
 
+        if (cause instanceof DuplicateTransactionException) return "DUPLICATE_TRANSACTION";
         if (cause instanceof InsufficientFundException) return "INSUFFICIENT_FUNDS";
         if (cause instanceof AccountNotFoundException) return "ACCOUNT_NOT_FOUND";
+        if (cause instanceof InvalidTransactionException) return "INVALID_TRANSACTION";
         if (cause instanceof ValidationException) return "VALIDATION_ERROR";
         if (cause instanceof SQLException) return "DATABASE_ERROR";
         return "INTERNAL_ERROR";

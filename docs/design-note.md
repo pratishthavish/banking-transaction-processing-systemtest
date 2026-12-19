@@ -1,4 +1,3 @@
-
 # Design Note
 
 ## Multi-Threaded Banking Transaction Processing System
@@ -96,11 +95,19 @@ Transactions are recorded with one of the following statuses:
 - `FAILED`: An unexpected processing or database failure occurred.
 - `REJECTED`: The request failed a business validation rule.
 
-The `transaction_audit` table stores transaction outcomes and reasons.
+The `transaction_audit` table stores transaction outcomes and reasons. The `failed_transaction` table stores additional details for failed transactions.
 
-The `failed_transaction` table stores additional details for failed transactions.
+When a transaction fails unexpectedly, the application rolls back the database transaction to prevent partial balance updates.
 
-SLF4J and Logback provide application logging for operational monitoring and troubleshooting.
+SLF4J and Logback provide structured application logging. Log entries include:
+- Timestamp and log level.
+- Transaction ID and request ID where applicable.
+- Processing thread and account identifier.
+- Transaction operation and result.
+- Processing duration.
+- Error category and failure reason.
+
+Logs are written to `logs/banking.log`, with rolling-file configuration for log retention. Sensitive credentials and passwords are not included in transaction logs.
 
 ### 7. Performance and Scalability
 

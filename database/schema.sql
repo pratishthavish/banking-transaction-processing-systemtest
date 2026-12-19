@@ -1,3 +1,4 @@
+
 CREATE TABLE customer (
                           customer_id VARCHAR(100) PRIMARY KEY,
                           name VARCHAR(100) NOT NULL,
@@ -77,7 +78,10 @@ CREATE TABLE user_credentials (
                                   CONSTRAINT fk_user_customer FOREIGN KEY (customer_id) REFERENCES customer(customer_id),
                                   CONSTRAINT chk_user_role CHECK (role IN ('ADMIN', 'CUSTOMER')),
                                   CONSTRAINT chk_user_status CHECK (status IN ('ACTIVE', 'INACTIVE', 'LOCKED')),
-                                  CONSTRAINT chk_role_customer  CHECK ((role = 'ADMIN' AND customer_id IS NULL) OR (role = 'CUSTOMER' AND customer_id IS NOT NULL)),
+                                  CONSTRAINT chk_role_customer CHECK (
+                                      (role = 'ADMIN' AND customer_id IS NULL)
+                                          OR (role = 'CUSTOMER' AND customer_id IS NOT NULL)
+                                      ),
                                   CONSTRAINT uq_user_customer UNIQUE (customer_id)
 );
 
@@ -98,3 +102,8 @@ CREATE INDEX idx_transaction_status
 
 CREATE INDEX idx_audit_transaction
     ON transaction_audit(transaction_id);
+
+-- Partial index for failed and rejected transaction reports
+CREATE INDEX idx_audit_failed_rejected
+    ON transaction_audit(outcome, reason)
+    WHERE outcome IN ('FAILED', 'REJECTED');

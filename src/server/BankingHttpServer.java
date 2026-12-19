@@ -1,3 +1,4 @@
+
 package server;
 
 import auth.AdminSessionManager;
@@ -12,7 +13,9 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import exceptions.AccountNotFoundException;
+import exceptions.DuplicateTransactionException;
 import exceptions.InsufficientFundException;
+import exceptions.InvalidTransactionException;
 import exceptions.ValidationException;
 import service.AdminDashboardService;
 import service.AdminReportsService;
@@ -31,11 +34,12 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
+
 import domain.Account;
 import repository.AccountRepository;
 
@@ -392,15 +396,12 @@ public class BankingHttpServer {
             }
         });
 
-        // CUSTOMER ACCOUNT DETAILS - AUTHENTICATED CUSTOMER ONLY
+        // CUSTOMER ACCOUNT DETAILS
         server.createContext("/api/customer/account", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
                     exchange.getResponseHeaders().set("Allow", "GET");
-                    sendJson(exchange, 405, Map.of(
-                            "success", false,
-                            "message", "Method not allowed"
-                    ));
+                    sendJson(exchange, 405, Map.of("success", false, "message", "Method not allowed"));
                     return;
                 }
 
@@ -414,8 +415,7 @@ public class BankingHttpServer {
                     return;
                 }
 
-                var account = accountRepository.findByNumber(accountNumber)
-                        .orElse(null);
+                var account = accountRepository.findByNumber(accountNumber).orElse(null);
 
                 if (account == null) {
                     sendJson(exchange, 404, Map.of(
@@ -567,7 +567,7 @@ public class BankingHttpServer {
             }
         });
 
-        // FAILED TRANSACTION REPORT - ADMIN ONLY
+        // FAILED TRANSACTION REPORT
         server.createContext("/api/reports/failed-transactions", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -590,7 +590,7 @@ public class BankingHttpServer {
             }
         });
 
-        // ALL FAILED AND REJECTED TRANSACTIONS - ADMIN ONLY
+        // ALL FAILED AND REJECTED TRANSACTIONS
         server.createContext("/api/admin/reports/failed-transactions/all", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -630,9 +630,7 @@ public class BankingHttpServer {
                     for (String parameter : query.split("&")) {
                         String[] parts = parameter.split("=", 2);
                         if (parts.length == 2 && parts[0].equals("reason")) {
-                            reason = URLDecoder.decode(
-                                    parts[1], StandardCharsets.UTF_8
-                            );
+                            reason = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
                             break;
                         }
                     }
@@ -643,11 +641,8 @@ public class BankingHttpServer {
                     return;
                 }
 
-                sendJson(
-                        exchange,
-                        200,
-                        adminReportsService.getTransactionsByFailureReason(reason)
-                );
+                sendJson(exchange, 200,
+                        adminReportsService.getTransactionsByFailureReason(reason));
 
             } catch (IllegalArgumentException e) {
                 sendJson(exchange, 400, Map.of("error", e.getMessage()));
@@ -661,7 +656,7 @@ public class BankingHttpServer {
             }
         });
 
-        // ADMIN REPORTS
+        // ADMIN TOP ACCOUNTS REPORT
         server.createContext("/api/admin/reports/top-accounts", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -682,7 +677,7 @@ public class BankingHttpServer {
             }
         });
 
-        // INDIVIDUAL TRANSACTION DETAILS - ADMIN ONLY
+        // DAILY TRANSACTIONS REPORT
         server.createContext("/api/admin/reports/daily-transactions", exchange -> {
             try {
                 if (!exchange.getRequestMethod().equals("GET")) {
@@ -726,9 +721,7 @@ public class BankingHttpServer {
                 }
 
                 sendJson(exchange, 200, adminReportsService.getDailyTransactions(
-                        type,
-                        beforeTimestamp,
-                        beforeId
+                        type, beforeTimestamp, beforeId
                 ));
 
             } catch (IllegalArgumentException e) {
@@ -764,7 +757,8 @@ public class BankingHttpServer {
                     }
                 }
 
-                sendJson(exchange, 200, adminReportsService.getAccountsAboveThreshold(minimum));
+                sendJson(exchange, 200,
+                        adminReportsService.getAccountsAboveThreshold(minimum));
 
             } catch (IllegalArgumentException e) {
                 sendJson(exchange, 400, Map.of("error", e.getMessage()));
@@ -816,9 +810,7 @@ public class BankingHttpServer {
                         String[] parts = parameter.split("=", 2);
 
                         if (parts.length == 2 && parts[0].equals("email")) {
-                            email = URLDecoder.decode(
-                                    parts[1], StandardCharsets.UTF_8
-                            );
+                            email = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
                             break;
                         }
                     }
@@ -930,13 +922,11 @@ public class BankingHttpServer {
     // PROCESS CUSTOMER MONEY-MOVEMENT REQUESTS
     private void handleCustomerTransaction(HttpExchange exchange, String operation)
             throws IOException {
-
         try {
             if (!exchange.getRequestMethod().equals("POST")) {
                 exchange.getResponseHeaders().set("Allow", "POST");
                 sendJson(exchange, 405, Map.of(
-                        "success", false,
-                        "message", "Method not allowed"
+                        "success", false, "message", "Method not allowed"
                 ));
                 return;
             }
@@ -944,14 +934,10 @@ public class BankingHttpServer {
             String expectedPath = "/api/customer/" + operation.toLowerCase();
 
             if (!exchange.getRequestURI().getPath().equals(expectedPath)) {
-                sendJson(exchange, 404, Map.of(
-                        "success", false,
-                        "message", "Not found"
-                ));
+                sendJson(exchange, 404, Map.of("success", false, "message", "Not found"));
                 return;
             }
 
-            // Account number comes from the authenticated session.
             String accountNumber = getAuthenticatedCustomer(exchange);
 
             if (accountNumber == null) {
@@ -966,8 +952,7 @@ public class BankingHttpServer {
 
             try {
                 request = objectMapper.readValue(
-                        exchange.getRequestBody(),
-                        CustomerTransactionRequest.class
+                        exchange.getRequestBody(), CustomerTransactionRequest.class
                 );
             } catch (Exception e) {
                 sendJson(exchange, 400, Map.of(
@@ -1015,21 +1000,15 @@ public class BankingHttpServer {
             }
 
             switch (operation) {
-                case "DEPOSIT" ->
-                        bankService.deposit(
-                                accountNumber,
-                                request.amount(),
-                                note,
-                                request.idempotencyKey().trim()
-                        );
+                case "DEPOSIT" -> bankService.deposit(
+                        accountNumber, request.amount(), note,
+                        request.idempotencyKey().trim()
+                );
 
-                case "WITHDRAW" ->
-                        bankService.withdraw(
-                                accountNumber,
-                                request.amount(),
-                                note,
-                                request.idempotencyKey().trim()
-                        );
+                case "WITHDRAW" -> bankService.withdraw(
+                        accountNumber, request.amount(), note,
+                        request.idempotencyKey().trim()
+                );
 
                 case "TRANSFER" -> {
                     String destination = request.destinationAccount();
@@ -1053,11 +1032,8 @@ public class BankingHttpServer {
                     }
 
                     bankService.transfer(
-                            accountNumber,
-                            destination,
-                            request.amount(),
-                            note,
-                            request.idempotencyKey().trim()
+                            accountNumber, destination, request.amount(),
+                            note, request.idempotencyKey().trim()
                     );
                 }
 
@@ -1081,29 +1057,29 @@ public class BankingHttpServer {
                     ? "Transaction could not be completed"
                     : cause.getMessage();
 
-            if (cause instanceof InsufficientFundException) {
+            if (cause instanceof DuplicateTransactionException) {
                 sendJson(exchange, 409, Map.of(
-                        "success", false,
-                        "status", "REJECTED",
+                        "success", false, "status", "REJECTED", "message", message
+                ));
+            } else if (cause instanceof InsufficientFundException) {
+                sendJson(exchange, 409, Map.of(
+                        "success", false, "status", "REJECTED",
                         "message", "Insufficient balance"
                 ));
             } else if (cause instanceof AccountNotFoundException) {
                 sendJson(exchange, 404, Map.of(
-                        "success", false,
-                        "status", "REJECTED",
+                        "success", false, "status", "REJECTED",
                         "message", "Account not found"
                 ));
-            } else if (cause instanceof ValidationException) {
+            } else if (cause instanceof InvalidTransactionException
+                    || cause instanceof ValidationException) {
                 sendJson(exchange, 400, Map.of(
-                        "success", false,
-                        "status", "REJECTED",
-                        "message", message
+                        "success", false, "status", "REJECTED", "message", message
                 ));
             } else {
                 e.printStackTrace();
                 sendJson(exchange, 500, Map.of(
-                        "success", false,
-                        "status", "FAILED",
+                        "success", false, "status", "FAILED",
                         "message", "Transaction failed due to a system error"
                 ));
             }
@@ -1120,7 +1096,6 @@ public class BankingHttpServer {
         }
     }
 
-    // FIND THE ORIGINAL EXCEPTION
     private Throwable getRootCause(Throwable exception) {
         Throwable cause = exception;
 
@@ -1131,13 +1106,11 @@ public class BankingHttpServer {
         return cause;
     }
 
-    // CHECK ADMIN AUTHENTICATION
     private boolean isAuthenticatedAdmin(HttpExchange exchange) {
         String token = getCookieToken(exchange, "NG_ADMIN_SESSION");
         return adminSessionManager.isValidAdminSession(token);
     }
 
-    // REQUIRE ADMIN AUTHENTICATION
     private boolean requireAdmin(HttpExchange exchange) throws IOException {
         if (!isAuthenticatedAdmin(exchange)) {
             sendJson(exchange, 401, Map.of(
@@ -1151,7 +1124,6 @@ public class BankingHttpServer {
         return true;
     }
 
-    // READ A COOKIE BY NAME
     private String getCookieToken(HttpExchange exchange, String cookieName) {
         String cookieHeader = exchange.getRequestHeaders().getFirst("Cookie");
 
@@ -1170,16 +1142,13 @@ public class BankingHttpServer {
         return null;
     }
 
-    // GET AUTHENTICATED CUSTOMER
     private String getAuthenticatedCustomer(HttpExchange exchange) {
         String token = getCookieToken(exchange, "NG_CUSTOMER_SESSION");
         return customerSessionManager.getAccountNumber(token);
     }
 
-    // SEND JSON RESPONSE
     private void sendJson(HttpExchange exchange, int status, Object data)
             throws IOException {
-
         byte[] responseBytes = objectMapper.writeValueAsBytes(data);
 
         exchange.getResponseHeaders().set(
@@ -1195,7 +1164,6 @@ public class BankingHttpServer {
         }
     }
 
-    // CONTENT TYPE FOR STATIC FILES
     private String getContentType(String path) {
         if (path.endsWith(".html")) return "text/html; charset=UTF-8";
         if (path.endsWith(".css")) return "text/css; charset=UTF-8";
@@ -1207,14 +1175,30 @@ public class BankingHttpServer {
         return "application/octet-stream";
     }
 
+    // GRACEFUL SERVER AND DATABASE SHUTDOWN
     public void stop() {
         if (server != null) {
-            server.stop(0);
+            server.stop(1);
             System.out.println("Banking HTTP Server stopped.");
         }
 
         if (executor != null) {
             executor.shutdown();
+
+            try {
+                if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                    System.err.println("Active HTTP requests did not finish in 30 seconds.");
+                    executor.shutdownNow();
+
+                    if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+                        System.err.println("HTTP executor did not terminate.");
+                    }
+                }
+            } catch (InterruptedException e) {
+                executor.shutdownNow();
+                Thread.currentThread().interrupt();
+                System.err.println("Interrupted while shutting down HTTP executor.");
+            }
         }
 
         DBConnection.closePool();

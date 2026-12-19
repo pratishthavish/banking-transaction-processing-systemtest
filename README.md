@@ -72,17 +72,20 @@ A multi-threaded banking transaction processing system built using **Java 21, JD
 
 ```text
 banking-transaction-processing-system/
-|
 ├── database/
 │   ├── performance_analysis.md
+│   ├── query_analysis.md
+│   ├── query_analysis.txt
 │   ├── reports.sql
 │   ├── schema.sql
 │   └── seed.sql
-|
+├── docs/
+│   ├── architecture.md
+│   ├── design-note.md
+│   ├── er_diagram.md
+│   └── sample_logs.log
 ├── logs/
-│   ├── banking.log
-│   └── archived log files
-|
+│   └── banking.log and archived log files
 ├── src/
 │   ├── app/
 │   │   ├── CreateAdmin.java
@@ -90,7 +93,6 @@ banking-transaction-processing-system/
 │   │   ├── Main.java
 │   │   ├── PerformanceBenchmark.java
 │   │   └── ServerMain.java
-│   │
 │   ├── auth/
 │   │   ├── AdminSessionManager.java
 │   │   ├── AuthRepository.java
@@ -100,26 +102,24 @@ banking-transaction-processing-system/
 │   │   ├── CustomerSessionManager.java
 │   │   ├── PasswordUtil.java
 │   │   └── UserCredentials.java
-│   │
 │   ├── controller/
 │   │   └── AuthController.java
-│   │
 │   ├── domain/
 │   │   ├── Account.java
 │   │   ├── Customer.java
 │   │   ├── Transaction.java
 │   │   └── Type.java
-│   │
 │   ├── dto/
 │   │   ├── AccountSummary.java
 │   │   ├── FailureReasonSummary.java
 │   │   └── TransactionResponse.java
-│   │
 │   ├── exceptions/
 │   │   ├── AccountNotFoundException.java
+│   │   ├── DuplicateTransactionException.java
+│   │   ├── InsufficientBalanceException.java
 │   │   ├── InsufficientFundException.java
+│   │   ├── InvalidTransactionException.java
 │   │   └── ValidationException.java
-│   │
 │   ├── repository/
 │   │   ├── AccountRepository.java
 │   │   ├── AdminDashboardRepository.java
@@ -128,49 +128,26 @@ banking-transaction-processing-system/
 │   │   ├── FailedTransactionRepository.java
 │   │   ├── TransactionAuditRepository.java
 │   │   └── TransactionRepository.java
-│   │
 │   ├── server/
 │   │   └── BankingHttpServer.java
-│   │
 │   ├── service/
 │   │   ├── AdminDashboardService.java
 │   │   ├── AdminReportsService.java
 │   │   ├── BankService.java
 │   │   └── impl/
 │   │       └── BankServiceImpl.java
-│   │
 │   ├── util/
 │   │   ├── DBConnection.java
 │   │   └── Validation.java
-│   │
 │   ├── main/
 │   │   └── resources/
 │   │       ├── logback.xml
 │   │       └── static/
 │   │           ├── index.html
 │   │           ├── admin/
-│   │           │   ├── dashboard.html
-│   │           │   ├── dashboard.js
-│   │           │   ├── login.html
-│   │           │   └── reports.html
 │   │           ├── css/
-│   │           │   ├── admin.css
-│   │           │   ├── customer.css
-│   │           │   └── style.css
 │   │           ├── customer/
-│   │           │   ├── accounts.html
-│   │           │   ├── dashboard.html
-│   │           │   ├── deposit.html
-│   │           │   ├── login.html
-│   │           │   ├── statement.html
-│   │           │   ├── transfer.html
-│   │           │   └── withdraw.html
 │   │           └── js/
-│   │               ├── common.js
-│   │               ├── customer-transactions.js
-│   │               ├── customer.js
-│   │               └── reports.js
-│   │
 │   └── test/
 │       └── java/
 │           ├── auth/
@@ -181,7 +158,6 @@ banking-transaction-processing-system/
 │           └── service/
 │               ├── ConcurrencyTest.java
 │               └── IdempotencyTest.java
-│
 ├── .gitignore
 ├── pom.xml
 └── README.md
@@ -349,7 +325,7 @@ The following results were recorded using Java, PostgreSQL, JDBC, and HikariCP.
 - Increasing workers from 1 to 10 significantly improved throughput.
 - Throughput decreased at 20 workers, indicating additional concurrency and database contention overhead.
 - Average latency increased with higher worker counts.
-- The final account balance was ₹50,000.00 for every configuration, confirming transaction balance integrity.
+- The final account balance was INR 50,000.00 for every configuration, confirming transaction balance integrity.
 
 In this test environment, 10 worker threads provided the best measured throughput. Increasing concurrency beyond this point did not improve performance.
 
@@ -357,32 +333,39 @@ These results are specific to the test environment and workload. Actual performa
 
 ## SQL Deliverables
 
-The SQL scripts and performance analysis are available in the `database/` directory.
+The SQL scripts and database performance documentation are available in the `database/` directory.
 
 | File | Description |
 |---|---|
 | `schema.sql` | Database tables, constraints, and indexes |
 | `seed.sql` | Sample customers, accounts, and transactions |
 | `reports.sql` | Five banking reports |
-| `performance_analysis.md` | SQL execution plans and performance observations |
+| `performance_analysis.md` | Java transaction benchmark analysis |
+| `query_analysis.md` | PostgreSQL query execution plans and SQL optimization |
 
 ### SQL Performance Analysis
 
-PostgreSQL `EXPLAIN ANALYZE` with `BUFFERS` was used to examine three reporting queries.
+PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` was used to evaluate the SQL reporting queries.
 
-The SQL analysis was performed using the `banking_schema_test` database. The Java transaction benchmark used `banking_db`.
+The initial execution plans were measured using the `banking_db` database.
 
-The recorded SQL query execution times were:
-
-| Query | Execution Time |
+| SQL Report | Initial Execution Time |
 |---|---:|
-| Top 10 accounts by transaction volume | 0.606 ms |
-| Failed transactions grouped by reason | 0.138 ms |
-| Daily transaction amount by type | 0.387 ms |
+| Top 10 accounts by transaction volume | 534.336 ms |
+| Failed/rejected transactions grouped by reason | 199.102 ms |
+| Daily successful transaction amounts | 2,981.813 ms |
 
-All three queries executed successfully in the test run. PostgreSQL selected sequential scans for the small test dataset. Indexes may become more beneficial as transaction volume increases.
+A partial index was added to optimize failed/rejected transaction queries:
 
-Detailed execution plans and observations are documented in `database/performance_analysis.md`.
+```sql
+CREATE INDEX idx_audit_failed_rejected
+ON transaction_audit(outcome, reason)
+WHERE outcome IN ('FAILED', 'REJECTED');
+```
+
+After adding this index, the failed/rejected transaction report improved to **0.312 ms**.
+
+Detailed execution plans, buffer statistics, and optimization observations are documented in `database/query_analysis.md`.
 
 ## Logging
 

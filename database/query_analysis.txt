@@ -1,0 +1,108 @@
+                                                                                                                   QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=33288.34..33288.36 rows=10 width=45) (actual time=532.962..533.180 rows=10.00 loops=1)
+   Buffers: shared hit=8246
+   ->  Sort  (cost=33288.34..33288.83 rows=199 width=45) (actual time=532.960..533.177 rows=10.00 loops=1)
+         Sort Key: (count(*)) DESC
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=8246
+         ->  Finalize GroupAggregate  (cost=33257.38..33284.04 rows=199 width=45) (actual time=526.223..532.943 rows=783.00 loops=1)
+               Group Key: a.account_no, c.name
+               Buffers: shared hit=8243
+               ->  Gather Merge  (cost=33257.38..33280.55 rows=199 width=45) (actual time=526.218..529.498 rows=1113.00 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     Buffers: shared hit=8243
+                     ->  Sort  (cost=32257.35..32257.56 rows=83 width=45) (actual time=297.045..297.068 rows=371.00 loops=3)
+                           Sort Key: a.account_no, c.name
+                           Sort Method: quicksort  Memory: 44kB
+                           Buffers: shared hit=8243
+                           Worker 0:  Sort Method: quicksort  Memory: 41kB
+                           Worker 1:  Sort Method: quicksort  Memory: 62kB
+                           ->  Nested Loop  (cost=32162.84..32254.71 rows=83 width=45) (actual time=286.061..296.412 rows=371.00 loops=3)
+                                 Buffers: shared hit=8227
+                                 ->  Nested Loop  (cost=32162.56..32223.60 rows=83 width=59) (actual time=286.031..293.992 rows=371.00 loops=3)
+                                       Buffers: shared hit=4977
+                                       ->  Partial HashAggregate  (cost=32162.28..32164.28 rows=200 width=23) (actual time=285.960..286.024 rows=371.00 loops=3)
+                                             Group Key: bank_transaction.destination_account_no
+                                             Batches: 1  Memory Usage: 56kB
+                                             Buffers: shared hit=1676
+                                             Worker 0:  Batches: 1  Memory Usage: 56kB
+                                             Worker 1:  Batches: 1  Memory Usage: 89kB
+                                             ->  Parallel Append  (cost=0.43..28706.27 rows=691202 width=15) (actual time=2.194..114.479 rows=553218.67 loops=3)
+                                                   Buffers: shared hit=1676
+                                                   ->  Parallel Index Only Scan using idx_transaction_destination on bank_transaction  (cost=0.43..22699.87 rows=632980 width=15) (actual time=0.118..45.445 rows=511239.33 loops=3)
+                                                         Index Cond: (destination_account_no IS NOT NULL)
+                                                         Heap Fetches: 104
+                                                         Index Searches: 1
+                                                         Buffers: shared hit=1463
+                                                   ->  Parallel Index Only Scan using idx_transaction_source on bank_transaction bank_transaction_1  (cost=0.43..2550.40 rows=82196 width=15) (actual time=6.348..14.082 rows=125938.00 loops=1)
+                                                         Index Cond: (source_account_no IS NOT NULL)
+                                                         Heap Fetches: 96
+                                                         Index Searches: 1
+                                                         Buffers: shared hit=213
+                                       ->  Index Scan using account_pkey on account a  (cost=0.28..0.30 rows=1 width=51) (actual time=0.021..0.021 rows=1.00 loops=1113)
+                                             Index Cond: ((account_no)::text = (bank_transaction.destination_account_no)::text)
+                                             Index Searches: 1113
+                                             Buffers: shared hit=3301
+                                 ->  Index Scan using customer_pkey on customer c  (cost=0.28..0.37 rows=1 width=60) (actual time=0.006..0.006 rows=1.00 loops=1113)
+                                       Index Cond: ((customer_id)::text = (a.customer_id)::text)
+                                       Index Searches: 1113
+                                       Buffers: shared hit=3250
+ Planning:
+   Buffers: shared hit=295
+ Planning Time: 18.032 ms
+ Execution Time: 534.336 ms
+(53 rows)
+
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=34070.79..34070.80 rows=6 width=47) (actual time=194.158..199.045 rows=2.00 loops=1)
+   Sort Key: (count(*)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=6890 read=17895
+   ->  Finalize GroupAggregate  (cost=34068.20..34070.71 rows=6 width=47) (actual time=194.148..199.037 rows=2.00 loops=1)
+         Group Key: outcome, reason
+         Buffers: shared hit=6890 read=17895
+         ->  Gather Merge  (cost=34068.20..34070.54 rows=14 width=47) (actual time=194.129..199.026 rows=6.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=6890 read=17895
+               ->  Partial GroupAggregate  (cost=33068.17..33068.90 rows=6 width=47) (actual time=146.904..146.924 rows=2.00 loops=3)
+                     Group Key: outcome, reason
+                     Buffers: shared hit=6890 read=17895
+                     ->  Sort  (cost=33068.17..33068.34 rows=67 width=39) (actual time=146.895..146.900 rows=127.00 loops=3)
+                           Sort Key: outcome, reason
+                           Sort Method: quicksort  Memory: 25kB
+                           Buffers: shared hit=6890 read=17895
+                           Worker 0:  Sort Method: quicksort  Memory: 41kB
+                           Worker 1:  Sort Method: quicksort  Memory: 28kB
+                           ->  Parallel Seq Scan on transaction_audit  (cost=0.00..33066.14 rows=67 width=39) (actual time=65.348..146.765 rows=127.00 loops=3)
+                                 Filter: ((outcome)::text = ANY ('{FAILED,REJECTED}'::text[]))
+                                 Rows Removed by Filter: 534657
+                                 Buffers: shared hit=6814 read=17895
+ Planning:
+   Buffers: shared hit=94
+ Planning Time: 2.769 ms
+ Execution Time: 199.102 ms
+(28 rows)
+
+                                                                 QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=319676.53..321565.93 rows=755759 width=52) (actual time=2981.330..2981.334 rows=27.00 loops=1)
+   Sort Key: (date(created_at)), transaction_type
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=3775 read=33124
+   ->  HashAggregate  (cost=189279.80..220052.36 rows=755759 width=52) (actual time=2981.154..2981.246 rows=27.00 loops=1)
+         Group Key: date(created_at), transaction_type
+         Planned Partitions: 32  Batches: 1  Memory Usage: 553kB
+         Buffers: shared hit=3772 read=33124
+         ->  Seq Scan on bank_transaction  (cost=0.00..61778.46 rows=1658554 width=17) (actual time=0.050..1707.775 rows=1659272.00 loops=1)
+               Filter: ((status)::text = 'SUCCESS'::text)
+               Rows Removed by Filter: 381
+               Buffers: shared hit=3772 read=33124
+ Planning:
+   Buffers: shared hit=56
+ Planning Time: 0.663 ms
+ Execution Time: 2981.813 ms
+(16 rows)
